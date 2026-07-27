@@ -1,0 +1,423 @@
+// ============================================
+// Main App — Router, Page Rendering, Glue
+// ============================================
+
+(function () {
+  'use strict';
+
+  // --- State ---
+  let fs = new FileSystem();
+  let terminal = null;
+  let commands = null;
+  let lessons = new LessonManager();
+  let currentPage = null;
+  let soundEnabled = true;
+
+  // --- DOM ---
+  const pageContent = document.getElementById('page-content');
+  const navLinks = document.querySelectorAll('.nav-link');
+  const soundToggle = document.getElementById('sound-toggle');
+  const progressIndicator = document.getElementById('progress-indicator');
+
+  // --- Router ---
+  function navigate(hash) {
+    if (!hash || hash === '#') hash = '#home';
+    window.location.hash = hash;
+  }
+
+  function handleRoute() {
+    const hash = window.location.hash || '#home';
+    const parts = hash.substring(1).split('/');
+    const page = parts[0];
+    const param = parts[1];
+
+    // Update nav active state
+    navLinks.forEach(link => {
+      const linkPage = link.dataset.page;
+      link.classList.toggle('active',
+        (linkPage === page) ||
+        (linkPage === 'lessons' && page === 'lesson')
+      );
+    });
+
+    // Render page
+    switch (page) {
+      case 'home':
+        renderHome();
+        break;
+      case 'lessons':
+        renderLessonsHub();
+        break;
+      case 'lesson':
+        renderLesson(parseInt(param) || 1);
+        break;
+      case 'sandbox':
+        renderSandbox();
+        break;
+      default:
+        renderHome();
+    }
+
+    updateProgress();
+  }
+
+  // --- Home Page ---
+  function renderHome() {
+    currentPage = 'home';
+    const nextLesson = lessons.getNextLessonId();
+    const progress = lessons.getProgress();
+    const allDone = progress.completed === progress.total;
+
+    pageContent.innerHTML = `
+      <div class="home-page">
+        <pre class="ascii-logo">${AsciiArt.logoSmall}</pre>
+        <div class="home-subtitle">A TERMINAL GUIDE FOR DESIGNERS</div>
+        <div class="home-tagline">
+          ${allDone
+            ? "🎉 You've completed all lessons! Try the sandbox or replay lessons."
+            : "Learn to use the terminal and git — one command at a time. No experience needed."
+          }
+        </div>
+        <div class="home-buttons">
+          ${nextLesson
+            ? `<a href="#lessons" class="btn">${progress.completed > 0 ? '▸ Continue Tutorial' : '▸ Start Tutorial'}</a>`
+            : `<a href="#lessons" class="btn">▸ Replay Lessons</a>`
+          }
+          <a href="#sandbox" class="btn btn-secondary">▸ Free Play</a>
+        </div>
+        ${progress.completed > 0 ? `
+          <div class="home-hint">
+            Progress: ${progress.completed}/${progress.total} lessons completed
+            ${allDone ? ' ★' : ''}
+          </div>
+        ` : `
+          <div class="home-hint">
+            Tip: The terminal is just a text-based way to talk to your computer<span class="blink">_</span>
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  // --- Lessons Hub Page ---
+  function renderLessonsHub() {
+    currentPage = 'lessons';
+    const progress = lessons.getProgress();
+
+    const icons = ['📂', '📝', '🔀', '🌿', '🚀'];
+    const statusIcons = { completed: '✅', unlocked: '🔓', locked: '🔒' };
+
+    const cards = LESSONS.map((lesson, i) => {
+      const completed = lessons.isLessonCompleted(lesson.id);
+      const status = completed ? 'completed' : 'unlocked';
+      const statusIcon = statusIcons[status];
+
+      return `
+        <a href="#lesson/${lesson.id}" class="lesson-card ${status}">
+          <div class="lesson-card-number">${statusIcon} LESSON ${lesson.id}</div>
+          <div class="lesson-card-icon">${icons[i]}</div>
+          <div class="lesson-card-title">${lesson.title}</div>
+          <div class="lesson-card-subtitle">${lesson.subtitle}</div>
+          <div class="lesson-card-desc">${lesson.description}</div>
+          <div class="lesson-card-status">
+            ${completed ? '★ COMPLETED' : '▸ START'}
+          </div>
+        </a>
+      `;
+    }).join('');
+
+    pageContent.innerHTML = `
+      <div class="lessons-hub">
+        <div class="lessons-hub-header">
+          <pre class="ascii-logo" style="font-size: 0.6rem; line-height:1.2;">
+╔══════════════════════════════════════╗
+║  >_ LESSON SELECT                    ║
+╚══════════════════════════════════════╝</pre>
+          <h2 class="lessons-hub-title">Choose Your Lesson</h2>
+          <p class="lessons-hub-desc">
+            ${progress.completed === progress.total
+              ? '🎉 All lessons completed! You can replay any lesson below.'
+              : `Master the terminal one step at a time. Complete each lesson to unlock the next.`
+            }
+          </p>
+          <div class="lessons-hub-progress">
+            <div class="progress-bar">
+              <div class="progress-fill" style="width: ${(progress.completed / progress.total) * 100}%"></div>
+            </div>
+            <span class="progress-text">${progress.completed}/${progress.total} completed</span>
+          </div>
+        </div>
+        <div class="lessons-grid">
+          ${cards}
+        </div>
+        <div class="lessons-hub-footer">
+          <p>Or skip straight to <a href="#sandbox" class="inline-link">free play sandbox →</a></p>
+        </div>
+      </div>
+    `;
+  }
+
+  // --- Lesson Page ---
+  function renderLesson(lessonId) {
+    currentPage = 'lesson';
+    const lesson = lessons.startLesson(lessonId);
+    if (!lesson) { navigate('#home'); return; }
+
+    // Set up filesystem for this lesson
+    fs = new FileSystem();
+    fs.setupForLesson(lessonId);
+
+    pageContent.innerHTML = `
+      <div class="lesson-page">
+        <div class="lesson-header">
+          <div class="lesson-number">LESSON ${lesson.id} OF ${LESSONS.length}</div>
+          <div class="lesson-title">${lesson.title}</div>
+          <div class="lesson-desc">${lesson.description}</div>
+        </div>
+        <div class="lesson-tasks">
+          <h3>▸ TASKS</h3>
+          <ul class="task-list" id="task-list">
+            ${lesson.tasks.map((t, i) => `
+              <li class="task-item ${i === 0 ? 'current' : ''}" data-index="${i}"
+                  ${i === 0 ? 'aria-current="step"' : ''}>
+                ${i + 1}. ${t.instruction}
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+        <div class="terminal-container" id="terminal-container">
+          <div class="terminal-title-bar">
+            <span class="terminal-dot dot-red"></span>
+            <span class="terminal-dot dot-yellow"></span>
+            <span class="terminal-dot dot-green"></span>
+            <span class="terminal-title-text">Terminal — Lesson ${lesson.id}: ${lesson.title}</span>
+          </div>
+          <div class="terminal-output" id="terminal-output" role="log" aria-live="polite" aria-label="Terminal output"></div>
+          <div class="terminal-input-line">
+            <span class="prompt" id="terminal-prompt">
+              <span class="path">${fs.getPathString()}</span> $
+            </span>
+            <input type="text" id="terminal-input" autofocus autocomplete="off" spellcheck="false"
+              aria-label="Terminal command input. Press Tab to autocomplete."
+              placeholder="Type a command here... (Tab to autocomplete)">
+          </div>
+        </div>
+        <div class="lesson-nav">
+          <a href="#lessons" class="btn" style="font-size:0.875rem; padding:4px 16px;">← All Lessons</a>
+          ${lessonId < LESSONS.length ? `<a href="#lesson/${lessonId + 1}" class="btn btn-secondary" style="font-size:0.875rem; padding:4px 16px;">Next →</a>` : `<a href="#sandbox" class="btn btn-secondary" style="font-size:0.875rem; padding:4px 16px;">Sandbox →</a>`}
+        </div>
+      </div>
+    `;
+
+    initTerminal();
+
+    // Welcome message
+    const task = lessons.getCurrentTask();
+    terminal.system(`── Lesson ${lesson.id}: ${lesson.title} ──`);
+    terminal.info(lesson.description);
+    terminal.writeLine('');
+    if (task) {
+      terminal.warning(`➤ Task 1: ${task.instruction}`);
+      terminal.info(`  Hint: ${task.hint}`);
+    }
+    terminal.writeLine('');
+    terminal.focus();
+  }
+
+  // --- Sandbox Page ---
+  function renderSandbox() {
+    currentPage = 'sandbox';
+    fs = new FileSystem();
+
+    pageContent.innerHTML = `
+      <div class="sandbox-page">
+        <div class="sandbox-header">
+          <h2>▸ FREE PLAY SANDBOX</h2>
+          <p>All commands unlocked. Experiment freely! Type 'help' for commands.</p>
+        </div>
+        <div class="terminal-container" id="terminal-container">
+          <div class="terminal-title-bar">
+            <span class="terminal-dot dot-red"></span>
+            <span class="terminal-dot dot-yellow"></span>
+            <span class="terminal-dot dot-green"></span>
+            <span class="terminal-title-text">Terminal — Sandbox Mode</span>
+          </div>
+          <div class="terminal-output" id="terminal-output" role="log" aria-live="polite" aria-label="Terminal output"></div>
+          <div class="terminal-input-line">
+            <span class="prompt" id="terminal-prompt">
+              <span class="path">~</span> $
+            </span>
+            <input type="text" id="terminal-input" autofocus autocomplete="off" spellcheck="false"
+              aria-label="Terminal command input. Press Tab to autocomplete."
+              placeholder="Type a command here... (Tab to autocomplete)">
+          </div>
+        </div>
+      </div>
+    `;
+
+    initTerminal();
+    terminal.writeAscii(AsciiArt.welcome);
+    terminal.writeLine('');
+    terminal.focus();
+  }
+
+  // --- Terminal Init ---
+  function initTerminal() {
+    const container = document.getElementById('terminal-container');
+    const input = document.getElementById('terminal-input');
+    const prompt = document.getElementById('terminal-prompt');
+    const output = document.getElementById('terminal-output');
+
+    terminal = new Terminal(container, input, prompt, output);
+    terminal.soundEnabled = soundEnabled;
+    commands = new CommandHandler(fs, terminal);
+
+    // Tab completion: command names for the first word, paths after that
+    terminal.completionProvider = (partial, isFirstToken) => {
+      if (isFirstToken) {
+        const names = commands.getCommandNames().filter(n => n.startsWith(partial));
+        return {
+          matches: names.map(n => ({ name: n, type: 'cmd' })),
+          prefix: '',
+          namePart: partial,
+        };
+      }
+      const result = fs.completePath(partial);
+      return {
+        matches: result.matches,
+        prefix: result.dirPart,
+        namePart: result.namePart,
+      };
+    };
+
+    terminal.onCommand = (cmd) => {
+      // Execute the command
+      const executedCmd = commands.execute(cmd);
+
+      // Update prompt
+      const git = fs.getGitState();
+      terminal.updatePrompt(fs.getPathString(), git ? git.branch : null);
+
+      // Check lesson tasks
+      if (currentPage === 'lesson' && executedCmd) {
+        const result = lessons.checkCommand(cmd, fs);
+        if (result.completed) {
+          updateTaskList();
+
+          if (result.allDone) {
+            // Lesson complete!
+            terminal.writeLine('');
+            terminal.writeAscii(AsciiArt.lessonComplete);
+            terminal.success(`🎉 You completed Lesson ${result.lessonId}!`);
+            updateProgress();
+            showCelebration(result.lessonId);
+          } else if (result.nextTask) {
+            terminal.writeLine('');
+            terminal.success('✓ Task complete!');
+            terminal.warning(`➤ Task ${lessons.currentTaskIndex + 1}: ${result.nextTask.instruction}`);
+            terminal.info(`  Hint: ${result.nextTask.hint}`);
+          }
+        }
+      }
+    };
+  }
+
+  // --- UI Helpers ---
+  function updateTaskList() {
+    const taskItems = document.querySelectorAll('.task-item');
+    taskItems.forEach((item, i) => {
+      item.classList.remove('current', 'completed');
+      item.removeAttribute('aria-current');
+      if (i < lessons.currentTaskIndex) {
+        item.classList.add('completed');
+      } else if (i === lessons.currentTaskIndex) {
+        item.classList.add('current');
+        item.setAttribute('aria-current', 'step');
+      }
+    });
+  }
+
+  function updateProgress() {
+    const progress = lessons.getProgress();
+    progressIndicator.textContent = `${progress.completed}/${progress.total}`;
+  }
+
+  function showCelebration(lessonId) {
+    const nextId = lessonId + 1;
+    const hasNext = nextId <= LESSONS.length;
+    const allDone = lessons.getProgress().completed === LESSONS.length;
+
+    const overlay = document.createElement('div');
+    overlay.className = 'celebration';
+    overlay.innerHTML = `
+      <div class="celebration-content">
+        ${allDone ? `<pre class="ascii-logo" style="font-size:12px; margin-bottom:10px;">${AsciiArt.allDone}</pre>` : ''}
+        <h2>${allDone ? '🏆 ALL LESSONS COMPLETE!' : `★ LESSON ${lessonId} COMPLETE ★`}</h2>
+        <p>${allDone
+          ? "You're officially a Terminal Luminelt graduate!"
+          : `Great job! You've mastered ${LESSONS[lessonId - 1].subtitle.toLowerCase()}.`
+        }</p>
+        <div class="home-buttons" style="justify-content: center;">
+          ${hasNext && !allDone
+            ? `<a href="#lesson/${nextId}" class="btn" onclick="this.closest('.celebration').remove()">Next Lesson →</a>`
+            : ''
+          }
+          <a href="#sandbox" class="btn btn-secondary" onclick="this.closest('.celebration').remove()">Sandbox</a>
+          <button class="btn btn-secondary" onclick="this.closest('.celebration').remove()">Close</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    // Click outside to dismiss
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) overlay.remove();
+    });
+  }
+
+  // --- Text Size Controls ---
+  const TEXT_SIZES = [70, 80, 90, 100, 110, 120, 130, 140];
+  let textSizeIndex = TEXT_SIZES.indexOf(100);
+
+  // Restore saved preference
+  try {
+    const saved = localStorage.getItem('tl_textSize');
+    if (saved) {
+      const idx = TEXT_SIZES.indexOf(parseInt(saved));
+      if (idx !== -1) textSizeIndex = idx;
+    }
+  } catch {}
+
+  function applyTextSize() {
+    const size = TEXT_SIZES[textSizeIndex];
+    document.documentElement.style.fontSize = size + '%';
+    document.getElementById('text-size-label').textContent = size + '%';
+    try { localStorage.setItem('tl_textSize', size); } catch {}
+  }
+
+  document.getElementById('text-decrease').addEventListener('click', () => {
+    if (textSizeIndex > 0) { textSizeIndex--; applyTextSize(); }
+  });
+
+  document.getElementById('text-increase').addEventListener('click', () => {
+    if (textSizeIndex < TEXT_SIZES.length - 1) { textSizeIndex++; applyTextSize(); }
+  });
+
+  applyTextSize();
+
+  // --- Sound Toggle ---
+  soundToggle.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    soundToggle.textContent = soundEnabled ? '🔊' : '🔇';
+    soundToggle.classList.toggle('muted', !soundEnabled);
+    soundToggle.setAttribute('aria-pressed', String(soundEnabled));
+    soundToggle.setAttribute('aria-label', soundEnabled ? 'Mute keyboard sounds' : 'Unmute keyboard sounds');
+    if (terminal) terminal.soundEnabled = soundEnabled;
+  });
+
+  // --- Init ---
+  window.addEventListener('hashchange', handleRoute);
+  handleRoute();
+
+})();

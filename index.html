@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terminal Luminelt</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=VT323&family=Fira+Code:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- CRT Screen Effect Overlay -->
+  <div class="crt-overlay" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <!-- Main App Container -->
+  <div id="app">
+    <!-- Top Bar -->
+    <header id="top-bar">
+      <div class="top-bar-left">
+        <span class="terminal-icon">▸</span>
+        <span class="app-title">Terminal Luminelt</span>
+      </div>
+      <nav id="nav-bar">
+        <a href="#home" class="nav-link active" data-page="home">HOME</a>
+        <a href="#lessons" class="nav-link" data-page="lessons">LESSONS</a>
+        <a href="#sandbox" class="nav-link" data-page="sandbox">SANDBOX</a>
+      </nav>
+      <div class="top-bar-right">
+        <div class="text-size-controls">
+          <button id="text-decrease" class="icon-btn" title="Decrease text size" aria-label="Decrease text size">A-</button>
+          <span id="text-size-label" class="text-size-label" aria-live="polite">100%</span>
+          <button id="text-increase" class="icon-btn" title="Increase text size" aria-label="Increase text size">A+</button>
+        </div>
+        <button id="sound-toggle" class="icon-btn" title="Toggle sounds" aria-label="Mute keyboard sounds" aria-pressed="true">🔊</button>
+        <span id="progress-indicator" aria-label="Lessons completed" aria-live="polite">0/5</span>
+      </div>
+    </header>
+
+    <!-- Page Content Area -->
+    <main id="page-content">
+      <!-- Pages are rendered here dynamically -->
+    </main>
+  </div>
+
+  <!-- Matrix Rain Canvas (hidden by default) -->
+  <canvas id="matrix-canvas" aria-hidden="true"></canvas>
+
+  <!-- Scripts -->
+  <script src="js/ascii-art.js"></script>
+  <script src="js/filesystem.js"></script>
+  <script src="js/terminal.js"></script>
+  <script src="js/commands.js"></script>
+  <script src="js/lessons.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

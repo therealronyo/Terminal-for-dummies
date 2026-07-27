@@ -1,94 +1,52 @@
-# 🖥️ Terminal for Dummies
+# Terminal Luminelt 🖥️
 
-> A beginner-friendly, interactive manual for learning the command line — no CS degree required.
+An interactive terminal guide for designers — learn the command line and git basics through a fun, retro-styled fake terminal.
 
-![HTML](https://img.shields.io/badge/HTML-single--file-orange)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Beginner Friendly](https://img.shields.io/badge/level-beginner%20friendly-blue)
+## How to Run
 
----
-
-## 📖 What Is This?
-
-**Terminal for Dummies** is a single-file, self-contained HTML manual designed to take complete beginners from zero to comfortable with the command line. It covers the essential concepts, commands, and keyboard shortcuts you actually need — without drowning you in jargon.
-
-Built with a retro green-on-black terminal aesthetic, it's as fun to look at as it is to read.
-
----
-
-## 🚀 Getting Started
-
-No installation. No dependencies. Just open the file.
+Just open `index.html` in your browser. No build step needed!
 
 ```bash
-git clone https://github.com/your-username/terminal-for-dummies.git
-cd terminal-for-dummies
-open terminal-for-dummies.html   # Mac
-start terminal-for-dummies.html  # Windows
-xdg-open terminal-for-dummies.html  # Linux
+# macOS
+open index.html
+
+# Or just double-click index.html in Finder
 ```
 
-Or just [download the HTML file](./terminal-for-dummies.html) and double-click it.
+## Features
+
+- 🖥️ **Interactive fake terminal** — type real commands, get real feedback
+- ⌨️ **Tab autocomplete** — completes commands and file paths, and lists candidates when ambiguous, just like a real shell
+- 📚 **5 guided lessons** — from basic navigation to git workflows
+- 🎮 **Free play sandbox** — experiment with all commands
+- 📺 **Retro CRT effects** — scanlines, flicker, phosphor green
+- 🥚 **Easter eggs** — try `sudo`, `rm -rf /`, `matrix`, `cowsay`, `fortune`
+- 💾 **Progress saved** — pick up where you left off
+- 🔊 **Keyboard sounds** — toggleable click sounds
+- ♿ **Accessible** — screen-reader announcements, visible focus, and full `prefers-reduced-motion` support
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| --- | --- |
+| `Tab` | Autocomplete command or path |
+| `↑` / `↓` | Cycle through command history |
+| `Ctrl` + `L` | Clear the screen |
+
+## Lessons
+
+1. **Where Am I?** — `pwd`, `ls`, `cd`
+2. **Making Stuff** — `mkdir`, `touch`, `cat`
+3. **Moving & Cleaning** — `cp`, `mv`, `rm`
+4. **Git Basics** — `git init`, `git status`, `git add`
+5. **Commit & Push** — `git commit`, `git log`, `git push`
+
+## Tech Stack
+
+- Plain HTML / CSS / JavaScript
+- No frameworks, no build tools
+- Google Fonts: VT323 + Fira Code
 
 ---
 
-## 📚 What's Covered
-
-| # | Section | What You'll Learn |
-|---|---------|-------------------|
-| 01 | What Is the Terminal? | What it is and why it matters |
-| 02 | Anatomy of a Command | Commands, flags (`-`, `--`), and arguments |
-| 03 | Navigating Files & Folders | `pwd`, `ls`, `cd` |
-| 04 | Working with Files | `touch`, `mkdir`, `cp`, `mv`, `rm` |
-| 05 | Viewing File Content | `cat`, `less`, `head`, `tail`, `grep` |
-| 06 | Keyboard Shortcuts | Tab, ↑↓, Ctrl+C, Ctrl+R, and more |
-| 07 | Pipes & Redirection | Chaining commands with `\|`, `>`, `>>` |
-| 08 | Commands to Be Careful With | What NOT to do (and why) |
-| 09 | Pro Tips for Beginners | `man`, `--help`, safe practices |
-| 10 | Quick Cheat Sheet | Printable reference grid |
-
----
-
-## ✨ Features
-
-- **Single HTML file** — no build tools, no server, no setup
-- **Retro terminal aesthetic** — green-on-black with scanline effect and glowing text
-- **Scroll-reveal animations** — sections fade in as you read
-- **Live syntax examples** — real commands with real output
-- **Color-coded anatomy** — visual breakdown of command structure
-- **Keyboard shortcut reference** — styled `<kbd>` elements for clarity
-- **Danger warnings** — clear callouts for commands that can cause damage
-- **Responsive** — works on mobile too
-
----
-
-## 🎨 Design
-
-Built entirely with vanilla HTML, CSS, and a tiny bit of JavaScript. No frameworks. Uses [Google Fonts](https://fonts.google.com) for the retro typefaces:
-
-- **VT323** — display headings
-- **Share Tech Mono** — code and terminal text
-- **Rubik** — body text
-
----
-
-## 🤝 Contributing
-
-Found a mistake? Want to add a section (vim basics, environment variables, shell scripts)? PRs are welcome.
-
-1. Fork the repo
-2. Create a branch: `git checkout -b add-vim-section`
-3. Make your changes
-4. Open a pull request
-
-Please keep the beginner-friendly tone — no assumed knowledge, no skipped steps.
-
----
-
-## 📄 License
-
-MIT — do whatever you want with it. If it helps someone learn the terminal, that's the point.
-
----
-
-> *"The terminal trusts you completely. It will do exactly what you ask, even if that's catastrophically wrong."*
+Made with 💚 for designers who want to level up.
