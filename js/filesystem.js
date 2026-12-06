@@ -520,6 +520,44 @@ class FileSystem {
     return { success: true };
   }
 
+  // Read a file's text for commands like grep and wc. Returns { content } or { error }.
+  readText(cmd, name) {
+    const { path, node } = this._lookup(name);
+    if (!path) return FileSystem._outside(cmd, name);
+    if (!node) return { error: `${cmd}: ${name}: No such file or directory` };
+    if (node.type === 'dir') return { error: `${cmd}: ${name}: Is a directory` };
+    return { content: node.content || '' };
+  }
+
+  // For a path that doesn't exist, the spelling that does ("documents" -> "Documents").
+  // Returns null when there is no close match.
+  suggestPath(pathStr) {
+    if (!pathStr || typeof closestWord !== 'function') return null;
+    const segs = String(pathStr).split('/');
+    let cur;
+    let start = 0;
+    if (segs[0] === '~') { cur = ['~']; start = 1; }
+    else if (segs[0] === '') return null; // absolute paths: leave them alone
+    else cur = [...this.currentPath];
+    let changed = false;
+    for (let i = start; i < segs.length; i++) {
+      const seg = segs[i];
+      if (!seg || seg === '.') continue;
+      if (seg === '..') { if (cur.length > 1) cur.pop(); continue; }
+      const node = this._getNode(cur);
+      if (!node || node.type !== 'dir') return null;
+      if (!node.children[seg]) {
+        const names = Object.keys(node.children);
+        const fix = names.find(n => n.toLowerCase() === seg.toLowerCase()) || closestWord(seg, names);
+        if (!fix) return null;
+        segs[i] = fix;
+        changed = true;
+      }
+      cur.push(segs[i]);
+    }
+    return changed ? segs.join('/') : null;
+  }
+
   // Read a file for an editor. Returns { content } (empty for a new file) or { error }.
   readForEdit(name) {
     const t = this._parentOf(name);

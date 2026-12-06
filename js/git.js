@@ -343,6 +343,8 @@ class GitEngine {
     const r = this._repo();
     if (needsRepo && !this.handlers[sub]) {
       this._err(`git: '${sub}' is not a git command in this practice terminal. Type 'help' to see the ones you can use.`);
+      const near = typeof closestWord === 'function' ? closestWord(String(sub), Object.keys(this.handlers)) : null;
+      if (near) this._line(`Did you mean: git ${near}?`, 'info');
       return this.out;
     }
     if (needsRepo && !r) {

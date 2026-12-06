@@ -11,8 +11,13 @@ class CommandHandler {
   constructor(fs, terminal) {
     this.fs = fs;
     this.terminal = terminal;
+    this.mainTerminal = terminal;
     this.commands = {};
+    this.filters = {};
+    this.replaying = false; // true while a saved lesson is rebuilt: no effects
+    this.capturing = false; // true while output goes into a pipe or a file
     this._registerAll();
+    this._registerFilters();
   }
 
   _registerAll() {
@@ -106,60 +111,55 @@ class CommandHandler {
     };
 
     this.commands['help'] = () => {
-      const sections = [
-        ['NAVIGATION', [
-          ['pwd', 'Print working directory (where am I?)'],
-          ['ls [-la] [folder]', 'List files & folders'],
-          ['cd <folder>', 'Change directory (cd .. = up, cd - = back)'],
-        ]],
-        ['FILES', [
-          ['touch <file>', 'Create an empty file'],
-          ['mkdir [-p] <folder>', 'Create a folder'],
-          ['cat <file>', 'Show what is in a file'],
-          ['nano <file>', 'Edit a file (Ctrl+O save, Ctrl+X exit)'],
-          ['echo "text" > file', 'Write text to a file (>> adds to the end)'],
-          ['cp [-r] <from> <to>', 'Copy a file (or folder with -r)'],
-          ['mv <from> <to>', 'Move or rename'],
-          ['rm [-r] <file>', 'Delete (folders need -r)'],
-        ]],
-        ['GIT: SAVING WORK', [
-          ['git init', 'Start tracking this folder'],
-          ['git status', 'What changed?'],
-          ['git add <file|.>', 'Stage changes for the next commit'],
-          ['git commit -m "msg"', 'Save a snapshot'],
-          ['git log [--oneline]', 'History of commits'],
-          ['git diff [--staged]', 'Show exactly what changed'],
-          ['git restore <file>', 'Throw away changes (--staged to unstage)'],
-        ]],
-        ['GIT: BRANCHES', [
-          ['git branch', 'List branches (-d name to delete)'],
-          ['git switch -c <name>', 'Create a branch and switch to it'],
-          ['git switch <name>', 'Switch branch (also: git checkout)'],
-          ['git merge <name>', 'Bring another branch into this one'],
-        ]],
-        ['GIT: GITHUB', [
-          ['git clone <url>', 'Download a project, e.g.'],
-          ['', 'https://github.com/sam/portfolio.git'],
-          ['git remote -v', 'Show where this project is connected'],
-          ['git remote add origin <url>', 'Connect to a GitHub repo'],
-          ['git push [-u origin main]', 'Upload your commits'],
-          ['git pull', 'Download and merge new commits'],
-          ['git fetch', 'Download without merging'],
-        ]],
-        ['OTHER', [
-          ['clear', 'Clear the screen (or Ctrl+L)'],
-          ['whoami / echo', 'Who are you? / print text'],
-          ['cowsay, fortune, matrix', 'Just for fun'],
-        ]],
-      ];
-      sections.forEach(([title, rows], i) => {
+      CommandHandler.HELP.forEach(([title, rows], i) => {
         if (i) this.terminal.writeLine('');
         this.terminal.warning(title);
         rows.forEach(([cmd, what]) => {
           this.terminal.writeHTML(`<span class="help-row"><span class="help-cmd system">${esc(cmd)}</span><span class="help-desc">${esc(what)}</span></span>`);
         });
       });
+      this.terminal.writeLine('');
+      this.terminal.info('Type man <command> for one command, e.g. man grep. In a lesson, type hint when you are stuck.');
     };
+
+    this.commands['man'] = (args) => {
+      const name = args[0];
+      if (!name) { this.terminal.error('What manual page do you want? e.g. man ls'); return; }
+      const rows = [];
+      CommandHandler.HELP.forEach(([, list]) => list.forEach(([cmd, what]) => {
+        if (cmd.split(/[\s,/]+/).includes(name)) rows.push([cmd, what]);
+      }));
+      if (!rows.length) {
+        this.terminal.error(`No manual entry for ${name}`);
+        const near = closestWord(name, this.getCommandNames());
+        if (near) this.terminal.info(`Did you mean: man ${near}?`);
+        return;
+      }
+      this.terminal.warning(`${name.toUpperCase()}(1)`);
+      rows.forEach(([cmd, what]) => {
+        this.terminal.writeHTML(`<span class="help-row"><span class="help-cmd system">${esc(cmd)}</span><span class="help-desc">${esc(what)}</span></span>`);
+      });
+      this.terminal.info('(A real manual page is longer. Press q to leave one.)');
+    };
+
+    this.commands['history'] = () => {
+      const list = (this.mainTerminal && this.mainTerminal.history) || [];
+      list.forEach((cmd, i) => this.terminal.writeLine(`${String(i + 1).padStart(5)}  ${cmd}`));
+    };
+
+    this.commands['hint'] = () => {
+      if (this.onHint) this.onHint();
+      else this.terminal.info('Hints are for lessons. Here, type help to see every command.');
+    };
+
+    // Text tools. Each can read files or, after |, the output of another command.
+    ['grep', 'wc', 'head', 'tail', 'sort'].forEach(name => {
+      this.commands[name] = (args) => {
+        const res = this.filters[name](args, null);
+        if (res.error) { this.terminal.error(res.error); if (res.tip) this.terminal.info(res.tip); return; }
+        this._showLines(name, res.lines);
+      };
+    });
 
     this.commands['git'] = (args) => {
       const lines = this.fs.git.run(args);
@@ -248,6 +248,7 @@ class CommandHandler {
 
     this.commands['matrix'] = () => {
       this.terminal.success('Follow the white rabbit... 🐇');
+      if (!this.capturing && !this.replaying) this.terminal.info('(Click or press any key to stop it.)');
       this._startMatrix();
     };
 
@@ -276,6 +277,99 @@ class CommandHandler {
     this.commands['edit'] = (args) => this.commands['nano'](args);
   }
 
+  // Commands that work on lines of text: from files, or from the command before |.
+  // Each returns { lines } or { error }.
+  _registerFilters() {
+    // Lines from the pipe, or from the files named after the options
+    const source = (cmd, files, input) => {
+      if (!files.length) {
+        if (input === null) return { error: `${cmd}: which file? e.g. ${cmd} notes.txt, or use it after |`, tip: `Example: ls | ${cmd}${cmd === 'grep' ? ' txt' : ''}` };
+        return { lines: input };
+      }
+      const lines = [];
+      for (const f of files) {
+        const r = this.fs.readText(cmd, f);
+        if (r.error) return r;
+        if (r.content !== '') lines.push(...r.content.split('\n'));
+      }
+      return { lines };
+    };
+    // "-n 3", "-3" or "-n3" -> 3
+    const count = (args, fallback) => {
+      let n = fallback;
+      const rest = [];
+      for (let i = 0; i < args.length; i++) {
+        const a = args[i];
+        if (a === '-n' && args[i + 1] !== undefined) { n = parseInt(args[++i], 10); continue; }
+        const m = a.match(/^-n?(\d+)$/);
+        if (m) { n = parseInt(m[1], 10); continue; }
+        rest.push(a);
+      }
+      return { n: Number.isFinite(n) ? n : fallback, rest };
+    };
+
+    this.filters.grep = (args, input) => {
+      const { flags, operands } = CommandHandler._split(args);
+      const [pattern, ...files] = operands;
+      if (pattern === undefined) return { error: 'usage: grep [-i] [-v] [-c] [-n] "text" [file ...]', tip: 'Example: grep "todo" notes.txt, or ls | grep txt' };
+      const src = source('grep', files, input);
+      if (src.error) return src;
+      let re;
+      try { re = new RegExp(pattern, flags.includes('i') ? 'i' : ''); }
+      catch { re = new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags.includes('i') ? 'i' : ''); }
+      const invert = flags.includes('v');
+      const hits = [];
+      src.lines.forEach((line, i) => {
+        if (re.test(line) !== invert) hits.push(flags.includes('n') ? `${i + 1}:${line}` : line);
+      });
+      return { lines: flags.includes('c') ? [String(hits.length)] : hits };
+    };
+
+    this.filters.wc = (args, input) => {
+      const { flags, operands } = CommandHandler._split(args);
+      const src = source('wc', operands, input);
+      if (src.error) return src;
+      const text = src.lines.join('\n');
+      const lines = src.lines.length;
+      const words = text.split(/\s+/).filter(Boolean).length;
+      const chars = text.length + (lines ? 1 : 0);
+      const pick = [];
+      if (flags.includes('l')) pick.push(lines);
+      if (flags.includes('w')) pick.push(words);
+      if (flags.includes('c') || flags.includes('m')) pick.push(chars);
+      const nums = (pick.length ? pick : [lines, words, chars]).map(n => String(n).padStart(8)).join('');
+      return { lines: [nums + (operands.length === 1 ? ` ${operands[0]}` : '')] };
+    };
+
+    this.filters.head = (args, input) => {
+      const { n, rest } = count(args, 10);
+      const src = source('head', rest, input);
+      return src.error ? src : { lines: src.lines.slice(0, n) };
+    };
+
+    this.filters.tail = (args, input) => {
+      const { n, rest } = count(args, 10);
+      const src = source('tail', rest, input);
+      return src.error ? src : { lines: n ? src.lines.slice(-n) : [] };
+    };
+
+    this.filters.sort = (args, input) => {
+      const { flags, operands } = CommandHandler._split(args);
+      const src = source('sort', operands, input);
+      if (src.error) return src;
+      const sorted = [...src.lines].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      return { lines: flags.includes('r') ? sorted.reverse() : sorted };
+    };
+  }
+
+  _showLines(name, lines) {
+    if (!lines.length && name === 'grep' && !this.capturing) {
+      this.terminal.info('(no matching lines)');
+      return;
+    }
+    lines.forEach(l => this.terminal.writeLine(l));
+  }
+
   // Separate "-la" style flags from the names/paths after a command.
   static _split(args) {
     const flags = args.filter(a => a.length > 1 && a.startsWith('-') && a !== '--').map(a => a.replace(/^-+/, '')).join('');
@@ -298,6 +392,11 @@ class CommandHandler {
       });
       return;
     }
+    if (this.capturing) {
+      // Into a pipe or file, ls writes one name per line, like a real shell
+      result.items.forEach(item => this.terminal.writeLine(item.name));
+      return;
+    }
     if (result.items.length === 0) {
       this.terminal.info('(empty directory)');
       return;
@@ -316,47 +415,126 @@ class CommandHandler {
     const tokens = this._parse(cmdString);
     if (tokens.length === 0) return null;
 
-    // Output redirection: cmd > file, cmd >> file
-    const opIdx = tokens.findIndex(t => typeof t === 'object');
-    if (opIdx !== -1) {
-      const op = tokens[opIdx].op;
-      const target = tokens[opIdx + 1];
+    // Split "a | b | c" into stages
+    const stages = [[]];
+    for (const t of tokens) {
+      if (typeof t === 'object' && t.op === '|') stages.push([]);
+      else stages[stages.length - 1].push(t);
+    }
+    if (stages.length > 1 && stages.some(st => !st.length)) {
+      this.terminal.error("zsh: parse error near `|'");
+      this.terminal.info('Put a command on both sides of |, e.g. ls | grep txt');
+      return null;
+    }
+
+    // Output redirection: cmd > file, cmd >> file (at the end only)
+    let redirect = null;
+    for (let i = 0; i < stages.length; i++) {
+      const st = stages[i];
+      const opIdx = st.findIndex(t => typeof t === 'object');
+      if (opIdx === -1) continue;
+      const op = st[opIdx].op;
+      const target = st[opIdx + 1];
+      if (i !== stages.length - 1) {
+        this.terminal.error('This practice terminal handles > and >> only at the end of a command.');
+        return null;
+      }
       if (typeof target !== 'string') {
         this.terminal.error(`zsh: parse error near \`${op}'`);
         this.terminal.info('Put a file name after it, e.g. echo "hello" > notes.txt');
         return null;
       }
-      if (tokens.slice(opIdx + 2).some(t => typeof t === 'object')) {
+      if (st.slice(opIdx + 2).some(t => typeof t === 'object')) {
         this.terminal.error('This practice terminal handles one > or >> per command.');
         return null;
       }
-      const words = [...tokens.slice(0, opIdx), ...tokens.slice(opIdx + 2)];
-      let text = '';
-      let ran = 'redirect';
-      if (words.length) {
-        const captured = this._capture(() => this._run(words));
-        if (captured.ran === null) return null;
-        ran = captured.ran;
-        text = captured.lines.join('\n');
+      redirect = { op, target };
+      stages[i] = [...st.slice(0, opIdx), ...st.slice(opIdx + 2)];
+    }
+
+    if (stages.length === 1 && !redirect) return this._run(stages[0]);
+
+    // Collect the first command's output as lines, then pass it along the pipe
+    let ran = 'redirect';
+    let lines = [];
+    if (stages[0].length) {
+      const captured = this._capture(() => this._run(stages[0]));
+      if (captured.ran === null) return null;
+      ran = captured.ran;
+      lines = captured.lines.length ? captured.lines.join('\n').split('\n') : [];
+    }
+    for (const st of stages.slice(1)) {
+      const [name, ...args] = st;
+      const filter = this.filters[name];
+      if (!filter) {
+        this.terminal.error(`${name}: this practice terminal can't send output into ${name}.`);
+        this.terminal.info('After | you can use grep, wc, head, tail or sort, e.g. ls | grep txt');
+        return null;
       }
-      const res = this.fs.writeFile(target, text, op === '>>');
+      const res = filter(args, lines);
+      if (res.error) { this.terminal.error(res.error); return null; }
+      lines = res.lines;
+    }
+
+    if (redirect) {
+      const res = this.fs.writeFile(redirect.target, lines.join('\n'), redirect.op === '>>');
       if (res.error) { this.terminal.error(res.error); return null; }
       return ran;
     }
-
-    return this._run(tokens);
+    this._showLines(stages[stages.length - 1][0], lines);
+    return ran;
   }
 
   _run(parts) {
     const cmd = parts[0];
     const args = parts.slice(1);
     if (this.commands[cmd]) {
-      this.commands[cmd](args);
+      // Notice "No such file" errors so we can suggest the right spelling
+      const term = this.terminal;
+      const realError = term.error;
+      let missing = false;
+      term.error = (text) => {
+        if (/no such file or directory/i.test(text)) missing = true;
+        realError.call(term, text);
+      };
+      try {
+        this.commands[cmd](args);
+      } finally {
+        term.error = realError;
+      }
+      if (missing) this._suggestPaths(cmd, args);
       return cmd;
     }
     this.terminal.error(`command not found: ${cmd}`);
-    this.terminal.info(`Type 'help' for available commands.`);
+    const lower = cmd.toLowerCase();
+    if (lower !== cmd && this.commands[lower]) {
+      this.terminal.info(`Commands are lowercase: try ${lower}`);
+    } else if (COMMAND_ALIASES[lower]) {
+      this.terminal.info(`${cmd} isn't a command here. On a Mac (and Linux) you'd type: ${COMMAND_ALIASES[lower]}`);
+    } else {
+      const near = closestWord(cmd, this.getCommandNames());
+      if (near) this.terminal.info(`Did you mean: ${near}?`);
+      else this.terminal.info(`Type 'help' for available commands.`);
+    }
     return null;
+  }
+
+  // "cd documents" -> "Names are case-sensitive: try cd Documents"
+  _suggestPaths(cmd, args) {
+    if (cmd === 'git') return;
+    const { operands } = CommandHandler._split(args);
+    for (const op of operands) {
+      if (this.fs.exists(op)) continue;
+      const fix = this.fs.suggestPath(op);
+      if (!fix) continue;
+      const fixed = args.map(a => (a === op ? fix : a)).join(' ');
+      if (fix.toLowerCase() === op.toLowerCase()) {
+        this.terminal.info(`Names are case-sensitive: try ${cmd} ${fixed}`);
+      } else {
+        this.terminal.info(`Did you mean: ${cmd} ${fixed}?`);
+      }
+      return;
+    }
   }
 
   // Run a command with its normal output collected as text instead of shown.
@@ -381,7 +559,9 @@ class CommandHandler {
       openEditor: () => real.error('nano: can\'t redirect an editor'),
     };
     let ran = null;
-    try { ran = fn(); } finally { this.terminal = real; }
+    const was = this.capturing;
+    this.capturing = true;
+    try { ran = fn(); } finally { this.terminal = real; this.capturing = was; }
     return { ran, lines };
   }
 
@@ -409,6 +589,9 @@ class CommandHandler {
         quoteChar = char;
       } else if (char === ' ' || char === '\t') {
         push();
+      } else if (char === '|') {
+        push();
+        parts.push({ op: '|' });
       } else if (char === '>') {
         push();
         if (chars[i + 1] === '>') { parts.push({ op: '>>' }); i++; } else parts.push({ op: '>' });
@@ -429,6 +612,8 @@ class CommandHandler {
   }
 
   _easterEggRmRf() {
+    if (this.replaying) return;
+    const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const lines = [
       'Deleting system files...',
       'Removing /usr/bin/...',
@@ -451,7 +636,7 @@ class CommandHandler {
         this.terminal.writeLine(lines[i], cls);
         i++;
         // Screen shake
-        if (i <= 6) {
+        if (i <= 6 && !calm) {
           document.body.style.transform = `translate(${Math.random() * 4 - 2}px, ${Math.random() * 4 - 2}px)`;
         }
       } else {
@@ -462,6 +647,11 @@ class CommandHandler {
   }
 
   _startMatrix() {
+    if (this.replaying || this.capturing) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.terminal.info('(The falling-code animation is off because your device asks for reduced motion.)');
+      return;
+    }
     const canvas = document.getElementById('matrix-canvas');
     if (!canvas) return;
     canvas.classList.add('active');
@@ -498,17 +688,80 @@ class CommandHandler {
       } else {
         canvas.classList.remove('active');
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+        window.removeEventListener('keydown', stop, true);
       }
     }
 
     draw();
 
     // Click to dismiss early
-    canvas.onclick = () => {
+    // Click or press a key to stop early
+    const stop = () => {
       frameCount = maxFrames;
       canvas.classList.remove('active');
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       canvas.onclick = null;
+      window.removeEventListener('keydown', stop, true);
     };
+    canvas.onclick = stop;
+    window.addEventListener('keydown', stop, true);
   }
 }
+
+// Shown by help and man
+CommandHandler.HELP = [
+  ['NAVIGATION', [
+    ['pwd', 'Print working directory (where am I?)'],
+    ['ls [-la] [folder]', 'List files & folders'],
+    ['cd <folder>', 'Change directory (cd .. = up, cd - = back)'],
+  ]],
+  ['FILES', [
+    ['touch <file>', 'Create an empty file'],
+    ['mkdir [-p] <folder>', 'Create a folder'],
+    ['cat <file>', 'Show what is in a file'],
+    ['nano <file>', 'Edit a file (Ctrl+O save, Ctrl+X exit)'],
+    ['echo "text" > file', 'Write text to a file (>> adds to the end)'],
+    ['cp [-r] <from> <to>', 'Copy a file (or folder with -r)'],
+    ['mv <from> <to>', 'Move or rename'],
+    ['rm [-r] <file>', 'Delete (folders need -r)'],
+  ]],
+  ['READ & SEARCH', [
+    ['grep "text" <file>', 'Show lines containing text (-i any case)'],
+    ['wc -l <file>', 'Count lines (-w words)'],
+    ['head / tail <file>', 'First / last 10 lines (-n 3 for 3)'],
+    ['sort <file>', 'Sort lines A to Z (-r reverses)'],
+    ['cmd | grep x', 'Pipe: send one command\'s output to another'],
+  ]],
+  ['GIT: SAVING WORK', [
+    ['git init', 'Start tracking this folder'],
+    ['git status', 'What changed?'],
+    ['git add <file|.>', 'Stage changes for the next commit'],
+    ['git commit -m "msg"', 'Save a snapshot'],
+    ['git log [--oneline]', 'History of commits'],
+    ['git diff [--staged]', 'Show exactly what changed'],
+    ['git restore <file>', 'Throw away changes (--staged to unstage)'],
+  ]],
+  ['GIT: BRANCHES', [
+    ['git branch', 'List branches (-d name to delete)'],
+    ['git switch -c <name>', 'Create a branch and switch to it'],
+    ['git switch <name>', 'Switch branch (also: git checkout)'],
+    ['git merge <name>', 'Bring another branch into this one'],
+  ]],
+  ['GIT: GITHUB', [
+    ['git clone <url>', 'Download a project, e.g.'],
+    ['', 'https://github.com/sam/portfolio.git'],
+    ['git remote -v', 'Show where this project is connected'],
+    ['git remote add origin <url>', 'Connect to a GitHub repo'],
+    ['git push [-u origin main]', 'Upload your commits'],
+    ['git pull', 'Download and merge new commits'],
+    ['git fetch', 'Download without merging'],
+  ]],
+  ['OTHER', [
+    ['clear', 'Clear the screen (or Ctrl+L)'],
+    ['history', 'Commands you typed (↑ brings them back)'],
+    ['man <command>', 'Help for one command'],
+    ['hint', 'In a lesson: show the full hint'],
+    ['whoami / echo', 'Who are you? / print text'],
+    ['cowsay, fortune, matrix', 'Just for fun'],
+  ]],
+];
