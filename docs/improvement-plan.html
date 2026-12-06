@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal Luminelt improvement plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=IBM+Plex+Sans:wght@400;600;700&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a review and proposal the owner reads, then decides on
+   IDEA the plan as a `git log --graph` in the app's own phosphor terminal
+   PICTURE a terminal window drawing the roadmap as commits, the new git track as a branch
+   COLOUR deep CRT green band, phosphor green ink, amber for the new track; plain paper below
+   TYPE VT323 display (the app's own face) + IBM Plex Sans text + Fira Code for commands
+   LAYOUT green band: title + conclusion left, terminal graph right; stacks below 900px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b130e);--ink:light-dark(#11211a,#d9eedf);--mute:light-dark(#506259,#93ab9b);--rule:light-dark(#dbe4de,#22362a);--panel:light-dark(#f3f7f4,#111d16);--crt:#08170e;--phos:#4dff7c;--phos2:#2fae55;--amber:#ffb92e;--code:light-dark(#e8f3ec,#16281d);--codeink:light-dark(#0f5a2a,#8ff0aa)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.hero{background:var(--crt);color:#d6f5de}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(24px,4vw,56px);align-items:center}
+h1{font:400 clamp(44px,6vw,64px)/1 VT323,monospace;margin:0 0 14px;color:var(--phos);text-wrap:balance}
+.lede{font-size:18px;line-height:1.55;margin:0 0 16px;max-width:36em}
+.meta{font-size:14px;color:#8fbf9c;margin:0}
+.term{background:#030a06;border:1px solid #1d3a26;border-radius:10px;box-shadow:0 0 0 1px #000,0 0 40px rgba(77,255,124,.08)}
+.bar{display:flex;gap:7px;align-items:center;padding:9px 12px;border-bottom:1px solid #16301f;font:13px "Fira Code",monospace;color:#6f9c7c}
+.bar i{width:11px;height:11px;border-radius:50%;background:#ff5f56}.bar i:nth-child(2){background:#ffbd2e}.bar i:nth-child(3){background:#27c93f}
+.bar span{margin-left:8px}
+.graph{margin:0;padding:16px 16px 18px;font:14px/1.75 "Fira Code",monospace;color:#bfe8cb;overflow-x:auto}
+.graph .g{color:var(--phos)}.graph .h{color:#e6c46a}.graph .b{color:var(--amber)}.graph .d{color:#6f9c7c}.graph .p{color:#7ad7ff}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;border-bottom:1px solid var(--rule);background:var(--bg)}
+.toc a{color:var(--ink);text-decoration:none;padding:12px 0;border-bottom:2px solid transparent}
+.toc a:hover,.toc a:focus-visible{border-color:var(--phos2)}
+@media(min-width:900px){.toc{position:sticky;top:0;z-index:2}}
+h2{font:700 clamp(26px,3vw,32px)/1.15 "IBM Plex Sans",sans-serif;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}
+h3{font-size:18px;margin:28px 0 8px}
+.sub{color:var(--mute);margin:0 0 20px;max-width:46em}
+section{border-bottom:1px solid var(--rule)}
+code{font:0.88em "Fira Code",monospace;background:var(--code);color:var(--codeink);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;border-bottom:2px solid var(--ink);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--rule);padding:11px 12px 11px 0;vertical-align:top}
+td:first-child{font-weight:600;width:28%}
+td.w{font:13px "Fira Code",monospace;color:var(--mute);white-space:nowrap}
+td.s{white-space:nowrap;width:4.5em}
+.sz{display:inline-block;min-width:2.2em;text-align:center;font:600 12px "Fira Code",monospace;padding:2px 6px;border-radius:4px;background:var(--code);color:var(--codeink)}
+.sz.L{background:#ffe2a6;color:#5a3a00}
+.tag{display:inline-block;font-size:12px;font-weight:600;color:#5a3a00;background:#ffe2a6;border-radius:4px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.new{background:var(--panel)}
+.lessons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:8px}
+.lesson{background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:18px 18px 14px}
+.lesson .n{font:400 26px/1 VT323,monospace;color:var(--phos2)}
+.lesson h4{margin:4px 0 6px;font-size:18px}
+.lesson p{margin:0 0 10px;font-size:15px;color:var(--mute)}
+.lesson ol{margin:0;padding-left:20px;font-size:15px}
+.lesson li{margin-bottom:4px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px 40px}
+.cols ul{margin:0;padding-left:20px}.cols li{margin-bottom:6px}
+.qs{counter-reset:q;list-style:none;padding:0;margin:0;display:grid;gap:14px}
+.qs li{border-left:3px solid var(--amber);padding:4px 0 4px 14px}
+.qs b{display:block}
+.qs span{color:var(--mute);font-size:15px}
+.order{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:0;border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.order div{padding:14px 16px;border-right:1px solid var(--rule)}
+.order div:last-child{border-right:0}
+.order b{display:block;font:400 22px/1 VT323,monospace;color:var(--phos2);margin-bottom:6px}
+.order span{font-size:15px}
+.note{font-size:14px;color:var(--mute)}
+@media(max-width:900px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+ table{font-size:14px}
+ .stack thead{display:none}
+ .stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}
+ .stack td{display:block;border:0;padding:2px 0;width:auto}
+ .stack td.w{white-space:normal}
+ .order div{border-right:0;border-bottom:1px solid var(--rule)}
+}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <div>
+   <h1>Terminal Luminelt: improvement plan</h1>
+   <p class="lede">The lesson flow and the retro look already work. The fake shell is where beginners get stuck: Tab completion suggests paths that commands then reject, and <code>git status</code> gives wrong answers after a commit. Fix the shell first. Then rebuild the git model so it can support the new <b>Git &amp; GitHub</b> track you asked for (clone, branches, push, pull, PRs, main vs master, conflicts). Teaching upgrades and polish come after that.</p>
+   <p class="meta">I reviewed every file on the default branch. Nothing has been changed yet. Sizes are rough: S is under 2 hours, M is half a day to a day, L is several days.</p>
+  </div>
+  <div class="term" role="img" aria-label="Roadmap drawn as a git commit graph: five phases on main, with the Git and GitHub track as a feature branch merged in after the engine rebuild">
+   <div class="bar"><i></i><i></i><i></i><span>~/terminal-luminelt — git log --graph</span></div>
+<pre class="graph"><span class="g">*</span>   <span class="h">e5c0a91</span> <span class="p">(HEAD -&gt; main)</span> Polish: a11y, mobile, tests <span class="d">11 items</span>
+<span class="g">*</span>   <span class="h">d4b7f22</span> Teach better: hints, why, file tree    <span class="d">9 items</span>
+<span class="g">*</span>   <span class="h">c91e3a0</span> Merge branch <span class="b">'git-collab-track'</span>
+<span class="g">|</span><span class="b">\</span>
+<span class="g">|</span> <span class="b">*</span> <span class="h">b8f1d03</span> <span class="b">Lessons 6–10: clone → PR → conflicts</span>  <span class="d">5 lessons</span>
+<span class="g">|</span> <span class="b">*</span> <span class="h">b27a6e4</span> <span class="b">Fake GitHub panel + teammate bot</span>      <span class="d">L</span>
+<span class="g">|</span><span class="b">/</span>
+<span class="g">*</span>   <span class="h">a7d3c18</span> Rebuild git engine: commits, remotes   <span class="d">L</span>
+<span class="g">*</span>   <span class="h">a1f3c2e</span> Fix the fake shell                     <span class="d">10 bugs</span>
+<span class="g">*</span>   <span class="h">0000001</span> <span class="d">v2 as it is today</span></pre>
+  </div>
+ </div>
+</header>
+
+<nav class="band toc scroll" style="padding-block:0" aria-label="Sections">
+ <div class="wrap" style="display:flex;flex-wrap:wrap;gap:4px 22px">
+  <a href="#order">Order</a><a href="#fix">1 Fix the shell</a><a href="#engine">2 Git engine</a><a href="#track">3 Git &amp; GitHub track</a><a href="#teach">4 Teach better</a><a href="#polish">5 Polish</a><a href="#questions">Open questions</a>
+ </div>
+</nav>
+
+<section class="band" id="order">
+ <div class="wrap">
+  <h2>Do it in this order, because each phase unblocks the next</h2>
+  <p class="sub">The git engine rebuild fixes the <code>git status</code> bug and is also the foundation for the new collaboration track, so it comes before the new lessons.</p>
+  <div class="order">
+   <div><b>1 · Shell</b><span>Beginners stop hitting dead ends.</span></div>
+   <div><b>2 · Engine</b><span>Real commits, file snapshots, remotes, merges.</span></div>
+   <div><b>3 · Git track</b><span>Lessons 6–10 with a fake GitHub.</span></div>
+   <div><b>4 · Teaching</b><span>Hints on demand, the reason behind each step, a live file tree.</span></div>
+   <div><b>5 · Polish</b><span>Accessibility, mobile, tests, naming.</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="fix">
+ <div class="wrap">
+  <h2>1. Fix the fake shell: ten bugs a beginner will hit</h2>
+  <p class="sub">Each one either rejects a correct command or teaches something wrong. That hurts most in an app for people who are new to the terminal.</p>
+  <div class="scroll"><table class="stack" id="t-fix"></table></div>
+ </div>
+</section>
+
+<section class="band" id="engine">
+ <div class="wrap">
+  <h2>2. Rebuild the git model so it can support push, pull and PRs</h2>
+  <p class="sub">Right now git state is a flat list of staged names plus a <code>tracking</code> flag, stored per folder (<code>js/filesystem.js:300–391</code>). That's enough for lessons 4–5, but it can't represent a remote, a pull or a conflict.</p>
+  <div class="scroll"><table class="stack" id="t-engine"></table></div>
+ </div>
+</section>
+
+<section class="band new" id="track">
+ <div class="wrap">
+  <h2>3. New track: Git &amp; GitHub collaboration <span class="tag">your request</span></h2>
+  <p class="sub">Five lessons that continue after lesson 5. Each one runs against a simulated <code>origin</code> and a fake teammate named “Sam”. Everything works offline, and nobody needs a real GitHub account. A side panel shows the remote and the PR, so the cloud part becomes something learners can see.</p>
+  <div class="lessons" id="lessons"></div>
+  <h3>What the screen needs for this track</h3>
+  <div class="cols">
+   <ul>
+    <li><b>Remote panel</b> beside the terminal: origin's branches and their latest commits, ahead/behind badges (“main is 1 behind origin/main”).</li>
+    <li><b>Commit graph</b> in the panel, drawn the same way as the graph at the top of this page, updating after every command.</li>
+    <li><b>PR card</b> styled like a code review page (title, diff, Sam's comment, a green Merge button), so learners see where a pull request actually lives.</li>
+   </ul>
+   <ul>
+    <li><b>Teammate bot</b>: scripted events (“Sam pushed 1 commit to main”) triggered by lesson steps. This is what makes pull and conflicts necessary.</li>
+    <li><b>Glossary chips</b> for origin, HEAD, upstream, fast-forward and merge commit, each a one-sentence explanation on hover or tap.</li>
+    <li><b>Lesson 5 cleanup</b>: it currently ends on <code>git checkout -b feature</code> with nothing after it. Move that step into lesson 7, where branches get proper coverage.</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="teach">
+ <div class="wrap">
+  <h2>4. Teach better: explain why, don't just give the answer</h2>
+  <p class="sub">Each task currently shows its hint immediately, and the hint contains the exact command. Learners copy it without having to think.</p>
+  <div class="scroll"><table class="stack" id="t-teach"></table></div>
+ </div>
+</section>
+
+<section class="band" id="polish">
+ <div class="wrap">
+  <h2>5. Polish: accessibility, mobile, tests and housekeeping</h2>
+  <p class="sub">The README says the app has “full prefers-reduced-motion support” and is accessible. A few gaps make those claims untrue.</p>
+  <div class="scroll"><table class="stack" id="t-polish"></table></div>
+ </div>
+</section>
+
+<section class="band" id="questions">
+ <div class="wrap">
+  <h2>Before I start, five decisions are yours</h2>
+  <ol class="qs">
+   <li><b>Which name should the app use?</b><span>The app says “Terminal Luminelt”, but the repo and the older guide page say “Terminal for Dummies”. My suggestion is to pick one and use it everywhere.</span></li>
+   <li><b>Should the old guide page be merged in or deleted?</b><span><code>terminal-for-dummies.html</code> (988 lines) covers command anatomy, shortcuts, pipes, dangerous commands and a cheat sheet, but nothing links to it. I recommend turning it into a “Guide” tab.</span></li>
+   <li><b>Should PRs be simulated, or use real GitHub?</b><span>I recommend a fake GitHub panel: it's safe, works offline and needs no account. A bonus page could then walk learners through doing the same on real GitHub.</span></li>
+   <li><b>Should lessons unlock one at a time?</b><span>The hub says lessons unlock in order, but all of them are open. Either add locking or change the text. I'd keep them open and change the text.</span></li>
+   <li><b>How much does phone support matter?</b><span>If it matters, the key strip in phase 5 moves up into phase 1.</span></li>
+  </ol>
+  <p class="note" style="margin-top:24px">I'll implement the phases one at a time on branch <code>claude/epic-cerf-kby7am</code>, with one commit per phase, after you confirm.</p>
+ </div>
+</section>
+
+<script>
+{
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const fmt=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+const table=(id,rows)=>{
+ document.getElementById(id).innerHTML='<thead><tr><th>Change</th><th>Why it matters</th><th>Where</th><th>Size</th></tr></thead><tbody>'+
+ rows.map(r=>`<tr><td>${fmt(r[0])}</td><td>${fmt(r[1])}</td><td class="w">${fmt(r[2])}</td><td class="s"><span class="sz ${r[3]}">${r[3]}</span></td></tr>`).join('')+'</tbody>';
+};
+table('t-fix',[
+ ['File commands accept paths','`cat Documents/notes.txt`, `rm projects/app` and `cp a.txt Desktop/` all fail, because commands only look in the current folder. Tab completion still suggests those paths, so the app contradicts itself. Add one `resolvePath()` and use it in every command.','js/filesystem.js:228–300','M'],
+ ['`mv`/`cp` into a folder replaces the folder','`mv notes.txt Documents` overwrites the Documents folder with a file and deletes everything inside it. Moving a file into a folder is the most common use of mv, so this needs fixing.','js/filesystem.js:277, 289','S'],
+ ['`git status` is wrong after a commit','Every committed file is shown as “modified” (line 329), and staged files are always labelled “new file”. Fixed by the snapshots in phase 2.','js/filesystem.js:323–331','M'],
+ ['Branch name is hard-coded','`git commit` prints `[main …]` and `git push` prints `main -> main`, even when you’re on `feature`.','js/commands.js:196, 217','S'],
+ ['Repo disappears in subfolders','Repos are looked up by exact path, so after `cd` into a subfolder the branch disappears from the prompt and git commands say “not a git repository”. Search parent folders like real git does.','js/filesystem.js:300','S'],
+ ['`rm -rf ~/Documents` triggers the joke','Any command containing `-rf ~` plays the “rm -rf /” gag instead of deleting the folder. Only trigger it on exact `/`, `~` or `*`.','js/commands.js:70','S'],
+ ['`ls <dir>`, `cd /`, `cd -`, `pwd`','`ls projects` ignores the argument and lists the current folder. `pwd` prints `/~/projects`, which isn’t a real path (show `/Users/designer/projects`). `cd -` and `cd /` aren’t supported.','js/filesystem.js:97, 148','S'],
+ ['Untrusted text injected as HTML','File and branch names are inserted into the page unescaped, and `writeLine` treats any text containing `<span` as HTML. For example, `touch "<img onerror=…>"` followed by `ls` runs the code. This only affects the user’s own browser, but it should be fixed: escape all names and keep text output separate from HTML output.','js/terminal.js:179; commands.js:38','S'],
+ ['Ctrl+C, and the vim joke','The vim joke tells learners to press Ctrl+C and type `:q!`, which is wrong advice: you press Esc, then type `:q!`. Ctrl+C also does nothing in this terminal. Make Ctrl+C cancel the current line, like a real shell.','js/commands.js:283; terminal.js','S'],
+ ['Fixed date in `ls -l`','Every file shows the date “Apr 27 15:30”. Record a real time when each file is created or changed.','js/filesystem.js:173','S'],
+]);
+table('t-engine',[
+ ['Commits as a graph','Each commit stores a parent (or two parents for a merge) and a snapshot of every file. This is what makes `log --graph`, `diff`, merges and reverting possible.','js/filesystem.js','L'],
+ ['File content can change','Add `echo "text" > file` / `>>` (the guide page already teaches this) and a tiny `edit` command, so “modified” is a real state learners can create.','commands.js, filesystem.js','M'],
+ ['Remotes and a fake origin','`git clone`, `remote -v`, `fetch`, `pull`, `push -u`, plus ahead/behind counts and the “rejected: fetch first” error.','new js/remote.js','L'],
+ ['Merging','Fast-forward merges, merge commits, and line-level conflicts with real `<<<<<<<` markers. Learners resolve a conflict with `edit` or `git checkout --ours/--theirs`.','new js/merge.js','M'],
+ ['Modern commands','`git switch`, `git switch -c`, `git restore`, `git diff`, `git branch -d`. Keep `checkout` because older tutorials use it.','commands.js','S'],
+]);
+table('t-teach',[
+ ['Hints when needed','Show a gentle nudge after one wrong attempt, and the full command after two, or whenever the learner types `hint`. Right now the full answer appears before they’ve tried anything.','js/app.js:221, 318','S'],
+ ['Explain each step','After each task, add one line comparing it to something a designer already knows: “`cd` is double-clicking a folder in Finder”, “a commit is a saved version in Figma’s history”. Add an `explain` field to each task.','js/lessons.js','S'],
+ ['Helpful error messages','`sl` → “did you mean ls?”. `cd documents` → “names are case-sensitive: Documents”. `cd project` → “there’s a folder called projects”.','commands.js','M'],
+ ['Live file tree','A side panel showing the fake file system, updating with every command. Designers understand things visually, and seeing the tree change makes `cd ..` and `mv` easy to follow.','new panel','M'],
+ ['Check what happened, not just what was typed','Lesson 1, task 4 accepts `ls` from any folder. Check the resulting state (folder, file, repo) rather than only the typed text.','js/lessons.js','S'],
+ ['Keep progress across refresh','Refreshing the page restarts the lesson from task 1 and clears command history. Save the current task, the file system and the history.','lessons.js:245','S'],
+ ['Merge the guide page in','Bring the orphaned v1 guide in as a “Guide” tab, and link the relevant section from each lesson.','terminal-for-dummies.html','M'],
+ ['Pipes and redirection in the sandbox','The guide teaches `|` and `>`, but the sandbox can’t run them. Add `>`, `>>`, `| grep` and `| wc -l`.','commands.js','M'],
+ ['End-of-lesson recap','A 3-question recap after each lesson, and a printable cheat sheet once all lessons are done.','app.js:345','S'],
+]);
+table('t-polish',[
+ ['Celebration dialog','It has no `role="dialog"`, doesn’t move focus, doesn’t close with Esc, and uses inline `onclick`. Keyboard and screen-reader users get stuck behind it.','js/app.js:345–376','S'],
+ ['Phone key strip','Phones have no Tab, arrow keys or Ctrl. Add a row of on-screen buttons above the input: Tab, ↑, ↓, Ctrl+C, clear.','index.html, css','M'],
+ ['Reduced motion','The rm -rf screen shake and the matrix rain still run when the user has turned on reduced motion.','js/commands.js:345, 378','S'],
+ ['Sound toggle','The setting isn’t saved, so it resets on reload. The label says “Mute” while `aria-pressed` is true, so screen readers announce it inconsistently.','js/app.js:410','S'],
+ ['Misaligned ASCII boxes','The help box, small logo and “all done” box have ragged right edges, and emoji throw the column widths off.','commands.js:104; ascii-art.js','S'],
+ ['Fonts, favicon, meta tags','Add a preconnect to `fonts.gstatic.com`, offline fallback fonts, a favicon, a description, and Open Graph tags for link previews.','index.html','S'],
+ ['Inline styles to CSS','Several template strings carry `style="…"` attributes; move them into classes.','js/app.js','S'],
+ ['Tests','The file system and lesson logic don’t touch the page, so they’re easy to test with `node --test` and no extra packages. Add one Playwright test that solves every lesson end to end, so a lesson can never ship in an impossible state.','new tests/','M'],
+ ['Lessons as data','Describe each check as an expected state (`{cwd:"projects"}`) instead of a function. That makes adding the five git lessons quick and the lessons testable.','js/lessons.js','M'],
+ ['Pick one name','“Luminelt” and “for Dummies” are both used across the app, repo and README. See question 1 below.','README, index.html','S'],
+ ['Publish','Turn on GitHub Pages so there’s a link to share, and update the README with the new lessons and shortcuts.','repo settings','S'],
+]);
+const L=[
+ ['06','Clone & remotes','Your copy versus the shared copy.',['`git clone` Sam’s project','`git remote -v`: what “origin” is','`main` vs `master`: same idea, different name (GitHub switched its default to main in 2020)','`git branch -a` to see `origin/main`']],
+ ['07','Branches','Try ideas without breaking main.',['`git switch -c header-redesign`','Edit a file and commit','`git switch main` and watch the change disappear, then come back','`git log --oneline --graph`']],
+ ['08','Push & pull','Sending and receiving changes.',['`git push -u origin header-redesign`','Sam pushes to main and you get “behind by 1”','`git pull` (and how it differs from `fetch`)','Hit the “rejected: fetch first” error and fix it']],
+ ['09','Pull requests','Asking the team to review your work.',['Push the branch and open a PR in the fake GitHub panel','Read Sam’s review comment and push a fix','Click Merge','`git switch main`, `git pull`, `git branch -d`']],
+ ['10','Merge conflicts','When two people edit the same line.',['Sam and you both change the same heading','`git merge` and read the conflict markers','Fix the conflict with `edit`, or pick one side','`git add` then `git commit` to finish the merge']],
+];
+document.getElementById('lessons').innerHTML=L.map(l=>`<div class="lesson"><div class="n">LESSON ${l[0]}</div><h4>${esc(l[1])}</h4><p>${esc(l[2])}</p><ol>${l[3].map(s=>`<li>${fmt(s)}</li>`).join('')}</ol></div>`).join('');
+}
+</script>
+</body>
+</html>
