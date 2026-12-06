@@ -561,7 +561,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  max-height: 4.6em; /* about two rows; the current task is scrolled into view */
+  max-height: 3.9em; /* two rows; the current task is scrolled into view */
   overflow-y: auto;
 }
 
