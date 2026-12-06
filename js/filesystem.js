@@ -27,7 +27,23 @@ class FileSystem {
     };
     this.currentPath = ['~'];
     this.previousPath = null;
-    this.gitRepos = {}; // path -> git state
+    this.gitRepos = {}; // path -> git repo (see git.js)
+    this.git = new GitEngine(this);
+    // A teammate's project on the pretend GitHub, for the sandbox and lessons
+    this.git.createRemote('sam/portfolio', {
+      head: 'main',
+      branches: {
+        main: [
+          { message: 'Initial commit', author: 'Sam Rivera <sam@example.com>', daysAgo: 6,
+            files: {
+              'README.md': '# Portfolio\nSam\'s design portfolio.',
+              'index.html': '<!DOCTYPE html>\n<html>\n<head><title>Sam Rivera</title></head>\n<body>\n  <h1>Hi, I am Sam</h1>\n</body>\n</html>',
+            } },
+          { message: 'Add about page', author: 'Sam Rivera <sam@example.com>', daysAgo: 3,
+            files: { 'about.html': '<h1>About</h1>\n<p>I design things for the web.</p>' } },
+        ],
+      },
+    });
     this._stampAll();
   }
 
@@ -422,24 +438,7 @@ class FileSystem {
     }
   }
 
-  // ---------------- Git ----------------
-  // Real git looks in the current folder and then each parent folder for a
-  // repository, so commands work from any subfolder of a project.
-  _repo() {
-    for (let i = this.currentPath.length; i >= 1; i--) {
-      const root = this.currentPath.slice(0, i);
-      const git = this.gitRepos[root.join('/')];
-      if (git) return { root, git };
-    }
-    return null;
-  }
-
-  getGitState() {
-    const r = this._repo();
-    return r ? r.git : null;
-  }
-
-  // Every file in the repo as { 'css/style.css': content }
+  // Every file under a folder as { 'css/style.css': content }
   _repoFiles(root) {
     const out = {};
     const walk = (node, prefix) => {
@@ -454,156 +453,63 @@ class FileSystem {
     return out;
   }
 
-  _syncStaged(git) {
-    git.staged = Object.keys(git.index).sort();
-  }
-
-  gitInit() {
-    const pathKey = this.currentPath.join('/');
-    if (this.gitRepos[pathKey]) {
-      return { reinitialized: true, path: this.pwd() + '/.git/' };
-    }
-    this.gitRepos[pathKey] = {
-      initialized: true,
-      branch: 'main',
-      branches: ['main'],
-      commits: [],
-      staged: [],     // paths in the staging area (kept for lesson checks)
-      index: {},      // path -> staged content (null = staged deletion)
-      tracking: {},   // path -> content in the last commit
-      remoteSet: false,
-    };
-    return { success: true, path: this.pwd() + '/.git/' };
-  }
-
-  gitStatus() {
-    const r = this._repo();
-    if (!r) return { error: 'fatal: not a git repository (or any of the parent directories): .git' };
-    const { root, git } = r;
-    const files = this._repoFiles(root);
-
-    const staged = Object.keys(git.index).sort().map(file => ({
-      file,
-      kind: git.index[file] === null ? 'deleted' : (file in git.tracking ? 'modified' : 'new file'),
-    }));
-
-    const known = new Set([...Object.keys(git.tracking), ...Object.keys(git.index)]);
-    const modified = [...known].sort().flatMap(file => {
-      const expected = file in git.index ? git.index[file] : git.tracking[file];
-      const actual = file in files ? files[file] : null;
-      if (expected === actual) return [];
-      if (actual === null) return expected === null ? [] : [{ file, kind: 'deleted' }];
-      return [{ file, kind: 'modified' }];
-    });
-
-    const untracked = Object.keys(files).filter(f => !known.has(f)).sort();
-    return { branch: git.branch, staged, modified, untracked };
-  }
-
-  gitAdd(target) {
-    const r = this._repo();
-    if (!r) return { error: 'fatal: not a git repository (or any of the parent directories): .git' };
-    const { root, git } = r;
-    const files = this._repoFiles(root);
-    const rootKey = root.join('/');
-
-    let scope; // relative prefix inside the repo ('' = everything)
-    let single = null;
-    if (target === '-A' || target === '--all') {
-      scope = '';
-    } else {
-      const path = this._resolve(target);
-      const key = path ? path.join('/') : null;
-      if (!key || (key !== rootKey && !key.startsWith(rootKey + '/'))) {
-        return { error: `fatal: ${target}: '${target}' is outside repository` };
+  // Write a file by path array, creating folders on the way (used by git).
+  _writeFileAt(path, content) {
+    let node = this.tree;
+    for (const seg of path.slice(1, -1)) {
+      if (!node.children[seg] || node.children[seg].type !== 'dir') {
+        node.children[seg] = { type: 'dir', name: seg, children: {}, mtime: FileSystem._stamp() };
       }
-      const rel = path.slice(root.length).join('/');
-      const node = this._getNode(path);
-      if (node && node.type === 'dir') {
-        scope = rel ? rel + '/' : '';
-      } else if (node || rel in git.tracking || rel in git.index) {
-        single = rel;
-      } else {
-        return { error: `fatal: pathspec '${target}' did not match any files` };
-      }
+      node = node.children[seg];
     }
-
-    const candidates = single !== null ? [single] : [...new Set([
-      ...Object.keys(files), ...Object.keys(git.tracking), ...Object.keys(git.index),
-    ])].filter(f => f.startsWith(scope));
-
-    for (const f of candidates) {
-      const content = f in files ? files[f] : null;
-      const committed = f in git.tracking ? git.tracking[f] : undefined;
-      if (content === committed || (content === null && committed === undefined)) {
-        delete git.index[f]; // nothing changed since the last commit
-      } else {
-        git.index[f] = content;
-      }
-    }
-    this._syncStaged(git);
-    return { success: true, files: git.staged };
+    const name = path[path.length - 1];
+    node.children[name] = { type: 'file', name, content, mtime: FileSystem._stamp() };
   }
 
-  gitCommit(message) {
-    const r = this._repo();
-    if (!r) return { error: 'fatal: not a git repository (or any of the parent directories): .git' };
-    const { git } = r;
-    if (Object.keys(git.index).length === 0) {
-      const status = this.gitStatus();
-      if (status.modified.length || status.untracked.length) {
-        return { error: 'nothing added to commit — use "git add <file>" to stage changes first' };
-      }
-      return { error: 'nothing to commit, working tree clean' };
+  // Delete a file by path array, and any folders it leaves empty (used by git).
+  _deleteFileAt(path) {
+    const parentPath = path.slice(0, -1);
+    const parent = this._getNode(parentPath);
+    if (!parent || !parent.children) return;
+    delete parent.children[path[path.length - 1]];
+    const here = this.currentPath.join('/');
+    for (let i = parentPath.length; i > 1; i--) {
+      const p = parentPath.slice(0, i);
+      const node = this._getNode(p);
+      const key = p.join('/');
+      if (!node || Object.keys(node.children).length || this.gitRepos[key] ||
+          here === key || here.startsWith(key + '/')) break;
+      delete this._getNode(p.slice(0, -1)).children[p[p.length - 1]];
     }
-    const hash = Math.random().toString(16).substring(2, 9).padEnd(7, '0');
-    const files = Object.keys(git.index).sort();
-    for (const f of files) {
-      if (git.index[f] === null) delete git.tracking[f];
-      else git.tracking[f] = git.index[f];
-    }
-    git.index = {};
-    this._syncStaged(git);
-    git.commits.unshift({ hash, message, files, date: new Date().toLocaleString(), branch: git.branch });
-    return { success: true, hash, message, branch: git.branch, filesChanged: files.length, root: git.commits.length === 1 };
   }
 
-  gitLog() {
-    const git = this.getGitState();
-    if (!git) return { error: 'fatal: not a git repository (or any of the parent directories): .git' };
-    if (git.commits.length === 0) return { error: `fatal: your current branch '${git.branch}' does not have any commits yet` };
-    return { commits: git.commits, branch: git.branch };
+  // "echo hi > file" and "echo hi >> file"
+  writeFile(name, text, append = false) {
+    const t = this._parentOf(name);
+    if (t.outside) return FileSystem._outside('zsh', name);
+    if (t.isHome) return { error: `zsh: is a directory: ${name}` };
+    if (!t.parent || t.parent.type !== 'dir') return { error: `zsh: no such file or directory: ${name}` };
+    const existing = t.parent.children[t.name];
+    if (existing && existing.type === 'dir') return { error: `zsh: is a directory: ${name}` };
+    let content = text;
+    if (append && existing && existing.content) content = existing.content + '\n' + text;
+    t.parent.children[t.name] = { type: 'file', name: t.name, content, mtime: FileSystem._stamp() };
+    return { success: true };
   }
 
-  gitPush() {
-    const r = this._repo();
-    if (!r) return { error: 'fatal: not a git repository (or any of the parent directories): .git' };
-    const { root, git } = r;
-    if (git.commits.length === 0) return { error: `error: src refspec ${git.branch} does not match any` };
-    git.pushed = git.pushed || {};
-    const isNew = !git.pushed[git.branch];
-    git.pushed[git.branch] = true;
-    return { success: true, branch: git.branch, isNew, repoName: root[root.length - 1] === '~' ? 'home' : root[root.length - 1], commits: git.commits.length };
+  // Read a file for an editor. Returns { content } (empty for a new file) or { error }.
+  readForEdit(name) {
+    const t = this._parentOf(name);
+    if (t.outside) return FileSystem._outside('nano', name);
+    if (t.isHome) return { error: `nano: ${name} is a directory` };
+    if (!t.parent || t.parent.type !== 'dir') return { error: `nano: ${name}: No such file or directory` };
+    const node = t.parent.children[t.name];
+    if (node && node.type === 'dir') return { error: `nano: ${name} is a directory` };
+    return { content: node ? node.content || '' : '', isNew: !node };
   }
 
-  gitBranch() {
-    const git = this.getGitState();
-    if (!git) return { error: 'fatal: not a git repository (or any of the parent directories): .git' };
-    return { branches: git.branches, current: git.branch };
-  }
-
-  gitCheckout(branchName, create = false) {
-    const git = this.getGitState();
-    if (!git) return { error: 'fatal: not a git repository (or any of the parent directories): .git' };
-    if (create) {
-      if (git.branches.includes(branchName)) return { error: `fatal: a branch named '${branchName}' already exists` };
-      git.branches.push(branchName);
-      git.branch = branchName;
-      return { success: true, created: true, branch: branchName };
-    }
-    if (!git.branches.includes(branchName)) return { error: `error: pathspec '${branchName}' did not match any file(s) known to git` };
-    if (git.branch === branchName) return { success: true, already: true, branch: branchName };
-    git.branch = branchName;
-    return { success: true, branch: branchName };
+  // ---------------- Git ----------------
+  getGitState() {
+    return this.git.state();
   }
 }

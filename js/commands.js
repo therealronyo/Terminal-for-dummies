@@ -106,181 +106,76 @@ class CommandHandler {
     };
 
     this.commands['help'] = () => {
-      this.terminal.system('╔══════════════════════════════════════════════════╗');
-      this.terminal.system('║  AVAILABLE COMMANDS                              ║');
-      this.terminal.system('╠══════════════════════════════════════════════════╣');
-      this.terminal.system('║                                                  ║');
-      this.terminal.system('║  NAVIGATION                                      ║');
-      this.terminal.system('║  pwd .............. Print working directory       ║');
-      this.terminal.system('║  ls ............... List files & folders          ║');
-      this.terminal.system('║  ls -la ........... List with details             ║');
-      this.terminal.system('║  cd <dir> ......... Change directory              ║');
-      this.terminal.system('║  cd .. ............ Go up one level               ║');
-      this.terminal.system('║                                                  ║');
-      this.terminal.system('║  FILES                                           ║');
-      this.terminal.system('║  touch <name> ..... Create a file                ║');
-      this.terminal.system('║  mkdir <name> ..... Create a directory            ║');
-      this.terminal.system('║  cat <file> ....... Read a file                   ║');
-      this.terminal.system('║  cp <src> <dest> .. Copy a file                  ║');
-      this.terminal.system('║  mv <src> <dest> .. Move / rename                ║');
-      this.terminal.system('║  rm <file> ........ Delete a file                ║');
-      this.terminal.system('║                                                  ║');
-      this.terminal.system('║  GIT                                             ║');
-      this.terminal.system('║  git init ......... Initialize repository         ║');
-      this.terminal.system('║  git status ....... Show status                   ║');
-      this.terminal.system('║  git add <file> ... Stage a file                 ║');
-      this.terminal.system('║  git commit -m ... Commit changes                ║');
-      this.terminal.system('║  git log .......... View commit history           ║');
-      this.terminal.system('║  git push ......... Push to remote               ║');
-      this.terminal.system('║  git branch ....... List branches                 ║');
-      this.terminal.system('║  git checkout -b .. Create new branch            ║');
-      this.terminal.system('║                                                  ║');
-      this.terminal.system('║  OTHER                                           ║');
-      this.terminal.system('║  clear ............ Clear terminal                ║');
-      this.terminal.system('║  whoami ........... Who are you?                  ║');
-      this.terminal.system('║  help ............. Show this help                ║');
-      this.terminal.system('║  cowsay <text> .... 🐄                           ║');
-      this.terminal.system('║  fortune .......... Random wisdom                 ║');
-      this.terminal.system('║  matrix ........... 💊                           ║');
-      this.terminal.system('║                                                  ║');
-      this.terminal.system('╚══════════════════════════════════════════════════╝');
+      const sections = [
+        ['NAVIGATION', [
+          ['pwd', 'Print working directory (where am I?)'],
+          ['ls [-la] [folder]', 'List files & folders'],
+          ['cd <folder>', 'Change directory (cd .. = up, cd - = back)'],
+        ]],
+        ['FILES', [
+          ['touch <file>', 'Create an empty file'],
+          ['mkdir [-p] <folder>', 'Create a folder'],
+          ['cat <file>', 'Show what is in a file'],
+          ['nano <file>', 'Edit a file (Ctrl+O save, Ctrl+X exit)'],
+          ['echo "text" > file', 'Write text to a file (>> adds to the end)'],
+          ['cp [-r] <from> <to>', 'Copy a file (or folder with -r)'],
+          ['mv <from> <to>', 'Move or rename'],
+          ['rm [-r] <file>', 'Delete (folders need -r)'],
+        ]],
+        ['GIT: SAVING WORK', [
+          ['git init', 'Start tracking this folder'],
+          ['git status', 'What changed?'],
+          ['git add <file|.>', 'Stage changes for the next commit'],
+          ['git commit -m "msg"', 'Save a snapshot'],
+          ['git log [--oneline]', 'History of commits'],
+          ['git diff [--staged]', 'Show exactly what changed'],
+          ['git restore <file>', 'Throw away changes (--staged to unstage)'],
+        ]],
+        ['GIT: BRANCHES', [
+          ['git branch', 'List branches (-d name to delete)'],
+          ['git switch -c <name>', 'Create a branch and switch to it'],
+          ['git switch <name>', 'Switch branch (also: git checkout)'],
+          ['git merge <name>', 'Bring another branch into this one'],
+        ]],
+        ['GIT: GITHUB', [
+          ['git clone <url>', 'Download a project, e.g.'],
+          ['', 'https://github.com/sam/portfolio.git'],
+          ['git remote -v', 'Show where this project is connected'],
+          ['git remote add origin <url>', 'Connect to a GitHub repo'],
+          ['git push [-u origin main]', 'Upload your commits'],
+          ['git pull', 'Download and merge new commits'],
+          ['git fetch', 'Download without merging'],
+        ]],
+        ['OTHER', [
+          ['clear', 'Clear the screen (or Ctrl+L)'],
+          ['whoami / echo', 'Who are you? / print text'],
+          ['cowsay, fortune, matrix', 'Just for fun'],
+        ]],
+      ];
+      sections.forEach(([title, rows], i) => {
+        if (i) this.terminal.writeLine('');
+        this.terminal.warning(title);
+        rows.forEach(([cmd, what]) => {
+          this.terminal.writeHTML(`<span class="help-row"><span class="help-cmd system">${esc(cmd)}</span><span class="help-desc">${esc(what)}</span></span>`);
+        });
+      });
     };
 
-    // --- Git Commands ---
     this.commands['git'] = (args) => {
-      const subCmd = args[0];
-      const subArgs = args.slice(1);
-
-      switch (subCmd) {
-        case 'init': {
-          const result = this.fs.gitInit();
-          if (result.reinitialized) { this.terminal.warning(`Reinitialized existing Git repository in ${result.path}`); return; }
-          this.terminal.success(`Initialized empty Git repository in ${result.path}`);
-          this._updatePrompt();
-          break;
-        }
-        case 'status': {
-          const result = this.fs.gitStatus();
-          if (result.error) { this.terminal.error(result.error); return; }
-          const pad = kind => (kind + ':').padEnd(12);
-          this.terminal.writeLine(`On branch ${result.branch}`);
-          if (result.staged.length > 0) {
-            this.terminal.writeLine('');
-            this.terminal.success('Changes to be committed:');
-            result.staged.forEach(f => this.terminal.writeHTML(`<span class="success">        ${esc(pad(f.kind))}${esc(f.file)}</span>`));
-          }
-          if (result.modified.length > 0) {
-            this.terminal.writeLine('');
-            this.terminal.warning('Changes not staged for commit:');
-            result.modified.forEach(f => this.terminal.writeHTML(`<span class="error">        ${esc(pad(f.kind))}${esc(f.file)}</span>`));
-          }
-          if (result.untracked.length > 0) {
-            this.terminal.writeLine('');
-            this.terminal.warning('Untracked files:');
-            result.untracked.forEach(f => this.terminal.writeHTML(`<span class="error">        ${esc(f)}</span>`));
-          }
-          if (result.staged.length === 0 && result.untracked.length === 0 && result.modified.length === 0) {
-            this.terminal.info('nothing to commit, working tree clean');
-          }
-          break;
-        }
-        case 'add': {
-          const targets = subArgs.filter(a => a !== '--');
-          if (!targets.length) { this.terminal.error('Nothing specified, nothing added.'); this.terminal.info('Maybe you wanted to say \'git add .\'?'); return; }
-          targets.forEach(t => {
-            const result = this.fs.gitAdd(t);
-            if (result.error) this.terminal.error(result.error);
-          });
-          break;
-        }
-        case 'commit': {
-          let message = '';
-          const mIdx = subArgs.findIndex(a => a === '-m' || a === '-am');
-          if (mIdx !== -1 && subArgs[mIdx + 1]) {
-            message = subArgs.slice(mIdx + 1).join(' ');
-          }
-          if (mIdx === -1) {
-            this.terminal.error('This practice terminal has no text editor, so add a message with -m:');
-            this.terminal.info('  git commit -m "Describe your change"');
+      const lines = this.fs.git.run(args);
+      lines.forEach(({ text, cls }) => {
+        if (cls === 'warning-hash') {
+          // "abc1234 (HEAD -> main) message": colour the hash and the labels
+          const m = text.match(/^(\* )?([0-9a-f]{7})( \([^)]*\))?(.*)$/);
+          if (m) {
+            this.terminal.writeHTML(`${esc(m[1] || '')}<span class="warning">${esc(m[2])}</span>${m[3] ? `<span class="git-branch">${esc(m[3])}</span>` : ''}${esc(m[4])}`);
             return;
           }
-          if (!message) {
-            this.terminal.error("error: switch `m' requires a value");
-            return;
-          }
-          if (subArgs[mIdx] === '-am') this.fs.gitAdd('-A');
-          const result = this.fs.gitCommit(message);
-          if (result.error) { this.terminal.error(result.error); return; }
-          this.terminal.success(`[${result.branch}${result.root ? ' (root-commit)' : ''} ${result.hash}] ${message}`);
-          this.terminal.info(` ${result.filesChanged} file${result.filesChanged === 1 ? '' : 's'} changed`);
-          break;
+          cls = '';
         }
-        case 'log': {
-          const result = this.fs.gitLog();
-          if (result.error) { this.terminal.error(result.error); return; }
-          const oneline = subArgs.includes('--oneline');
-          result.commits.forEach((c, i) => {
-            const head = i === 0 ? ` <span class="git-branch">(HEAD -&gt; ${esc(result.branch)})</span>` : '';
-            if (oneline) {
-              this.terminal.writeHTML(`<span class="warning">${esc(c.hash)}</span>${head} ${esc(c.message)}`);
-              return;
-            }
-            this.terminal.writeHTML(`<span class="warning">commit ${esc(c.hash)}</span>${head}`);
-            this.terminal.writeLine('Author: Designer <designer@example.com>');
-            this.terminal.writeLine(`Date:   ${c.date}`);
-            this.terminal.writeLine('');
-            this.terminal.info(`    ${c.message}`);
-            this.terminal.writeLine('');
-          });
-          break;
-        }
-        case 'push': {
-          const result = this.fs.gitPush();
-          if (result.error) { this.terminal.error(result.error); return; }
-          this.terminal.info('Enumerating objects: done.');
-          this.terminal.info('Counting objects: 100%, done.');
-          this.terminal.info('Writing objects: 100%, done.');
-          this.terminal.writeLine(`To github.com:designer/${result.repoName}.git`);
-          this.terminal.success(result.isNew
-            ? ` * [new branch]      ${result.branch} -> ${result.branch}`
-            : `   ${result.branch} -> ${result.branch}`);
-          break;
-        }
-        case 'branch': {
-          const result = this.fs.gitBranch();
-          if (result.error) { this.terminal.error(result.error); return; }
-          result.branches.forEach(b => {
-            if (b === result.current) {
-              this.terminal.writeHTML(`* <span class="success">${esc(b)}</span>`);
-            } else {
-              this.terminal.writeLine(`  ${b}`);
-            }
-          });
-          break;
-        }
-        case 'switch':
-        case 'checkout': {
-          const createFlag = subArgs.includes('-b') || subArgs.includes('-c');
-          const branchName = subArgs.filter(a => !a.startsWith('-'))[0];
-          if (!branchName) { this.terminal.error('error: please name a branch, e.g. git ' + subCmd + (subCmd === 'switch' ? ' -c' : ' -b') + ' feature'); return; }
-          const result = this.fs.gitCheckout(branchName, createFlag);
-          if (result.error) { this.terminal.error(result.error); return; }
-          if (result.created) {
-            this.terminal.success(`Switched to a new branch '${result.branch}'`);
-          } else if (result.already) {
-            this.terminal.info(`Already on '${result.branch}'`);
-          } else {
-            this.terminal.success(`Switched to branch '${result.branch}'`);
-          }
-          this._updatePrompt();
-          break;
-        }
-        case undefined:
-          this.terminal.error('usage: git <command> — try git status, git add, git commit, git log');
-          break;
-        default:
-          this.terminal.error(`git: '${subCmd}' is not a git command in this practice terminal. Type 'help' to see the ones you can use.`);
-      }
+        this.terminal.writeLine(text, cls === 'diff-head' ? 'diff-head' : cls);
+      });
+      this._updatePrompt();
     };
 
     // --- Easter Eggs ---
@@ -318,10 +213,19 @@ class CommandHandler {
       this.terminal.info('Just kidding: in real vim, press Esc, then type :q! and Enter to quit without saving.');
     };
 
-    this.commands['nano'] = () => {
-      this.terminal.warning("nano: the editor for the rest of us.");
-      this.terminal.info("(This is a terminal simulator — no editors here!)");
+    this.commands['nano'] = (args) => {
+      const { operands } = CommandHandler._split(args);
+      const name = operands[0];
+      if (!name) { this.terminal.error('usage: nano <file>   (e.g. nano notes.txt)'); return; }
+      const file = this.fs.readForEdit(name);
+      if (file.error) { this.terminal.error(file.error); return; }
+      this.terminal.openEditor(name, file.content, (text) => {
+        const res = this.fs.writeFile(name, text);
+        if (res.error) return res.error;
+        return null;
+      });
     };
+    this.commands['edit'] = (args) => this.commands['nano'](args);
   }
 
   // Separate "-la" style flags from the names/paths after a command.
@@ -361,44 +265,110 @@ class CommandHandler {
   }
 
   execute(cmdString) {
-    const parts = this._parse(cmdString);
-    if (parts.length === 0) return null;
+    const tokens = this._parse(cmdString);
+    if (tokens.length === 0) return null;
 
+    // Output redirection: cmd > file, cmd >> file
+    const opIdx = tokens.findIndex(t => typeof t === 'object');
+    if (opIdx !== -1) {
+      const op = tokens[opIdx].op;
+      const target = tokens[opIdx + 1];
+      if (typeof target !== 'string') {
+        this.terminal.error(`zsh: parse error near \`${op}'`);
+        this.terminal.info('Put a file name after it, e.g. echo "hello" > notes.txt');
+        return null;
+      }
+      if (tokens.slice(opIdx + 2).some(t => typeof t === 'object')) {
+        this.terminal.error('This practice terminal handles one > or >> per command.');
+        return null;
+      }
+      const words = [...tokens.slice(0, opIdx), ...tokens.slice(opIdx + 2)];
+      let text = '';
+      let ran = 'redirect';
+      if (words.length) {
+        const captured = this._capture(() => this._run(words));
+        if (captured.ran === null) return null;
+        ran = captured.ran;
+        text = captured.lines.join('\n');
+      }
+      const res = this.fs.writeFile(target, text, op === '>>');
+      if (res.error) { this.terminal.error(res.error); return null; }
+      return ran;
+    }
+
+    return this._run(tokens);
+  }
+
+  _run(parts) {
     const cmd = parts[0];
     const args = parts.slice(1);
-
     if (this.commands[cmd]) {
       this.commands[cmd](args);
       return cmd;
     }
-
-    // Unknown command
     this.terminal.error(`command not found: ${cmd}`);
     this.terminal.info(`Type 'help' for available commands.`);
     return null;
   }
 
+  // Run a command with its normal output collected as text instead of shown.
+  // Errors still appear on screen, like stderr in a real shell.
+  _capture(fn) {
+    const real = this.terminal;
+    const lines = [];
+    const strip = html => {
+      const d = document.createElement('div');
+      d.innerHTML = html;
+      return d.textContent;
+    };
+    const sink = text => lines.push(String(text));
+    this.terminal = {
+      writeLine: sink, system: sink, success: sink, warning: sink, info: sink,
+      writeLines: ls => ls.forEach(sink),
+      writeAscii: t => t.split('\n').forEach(sink),
+      writeHTML: h => sink(strip(h)),
+      error: t => real.error(t),
+      clear: () => {},
+      updatePrompt: (...a) => real.updatePrompt(...a),
+      openEditor: () => real.error('nano: can\'t redirect an editor'),
+    };
+    let ran = null;
+    try { ran = fn(); } finally { this.terminal = real; }
+    return { ran, lines };
+  }
+
   _parse(cmdString) {
-    // Basic shell-like parsing (handles quotes)
+    // Shell-like parsing: quotes group words; unquoted > and >> are redirections
     const parts = [];
     let current = '';
+    let quoted = false;
     let inQuote = false;
     let quoteChar = '';
-
-    for (const char of cmdString) {
+    const push = () => {
+      if (current || quoted) parts.push(current);
+      current = '';
+      quoted = false;
+    };
+    const chars = [...cmdString];
+    for (let i = 0; i < chars.length; i++) {
+      const char = chars[i];
       if (inQuote) {
         if (char === quoteChar) { inQuote = false; continue; }
         current += char;
       } else if (char === '"' || char === "'") {
         inQuote = true;
+        quoted = true;
         quoteChar = char;
-      } else if (char === ' ') {
-        if (current) { parts.push(current); current = ''; }
+      } else if (char === ' ' || char === '\t') {
+        push();
+      } else if (char === '>') {
+        push();
+        if (chars[i + 1] === '>') { parts.push({ op: '>>' }); i++; } else parts.push({ op: '>' });
       } else {
         current += char;
       }
     }
-    if (current) parts.push(current);
+    push();
     return parts;
   }
 

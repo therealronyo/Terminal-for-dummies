@@ -215,12 +215,20 @@ const LESSONS = [
         hint: 'Type: git log',
       },
       {
-        instruction: 'Push your changes with `git push`',
+        instruction: 'Connect your project to GitHub: `git remote add origin https://github.com/designer/my-site.git`',
         check: (cmd, fs) => {
           const git = gitStateOf(fs);
-          return matches(cmd, 'git', 'push') && !!git && git.commits.length > 0;
+          return !!git && !!git.remotes.origin;
         },
-        hint: 'Type: git push',
+        hint: '"origin" is the usual nickname for your GitHub copy. Type: git remote add origin https://github.com/designer/my-site.git',
+      },
+      {
+        instruction: 'Upload your commits with `git push -u origin main`',
+        check: (cmd, fs) => {
+          const git = gitStateOf(fs);
+          return matches(cmd, 'git', 'push') && !!git && !!git.remoteRefs['origin/main'] && git.remoteRefs['origin/main'] === git.refs.main;
+        },
+        hint: '-u remembers origin/main, so next time plain "git push" is enough. Type: git push -u origin main',
       },
       {
         instruction: 'Create a new branch called `feature` with `git checkout -b feature`',

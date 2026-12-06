@@ -745,6 +745,116 @@ body {
   color: var(--green-dark);
 }
 
+/* --- nano editor (covers the terminal) --- */
+.terminal-container {
+  position: relative;
+}
+
+.nano {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-terminal);
+  font-family: var(--font-code);
+}
+
+.nano-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 10px;
+  background: var(--white);
+  color: var(--bg);
+  font-size: 0.875rem;
+}
+
+.nano-text {
+  flex: 1;
+  width: 100%;
+  resize: none;
+  border: 0;
+  outline: none;
+  padding: 10px 12px;
+  background: var(--bg-terminal);
+  color: var(--white);
+  caret-color: var(--green);
+  font-family: var(--font-code);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  white-space: pre;
+  overflow: auto;
+}
+
+.nano-msg {
+  min-height: 1.6em;
+  padding: 0 12px;
+  text-align: center;
+  color: var(--bg);
+  font-size: 0.875rem;
+}
+
+.nano-msg:not(:empty) {
+  background: var(--amber);
+}
+
+.nano-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px 8px;
+  border-top: 1px solid var(--green-dark);
+}
+
+.nano-keys button {
+  min-height: 40px;
+  padding: 0 12px;
+  background: var(--bg-lighter);
+  border: 1px solid var(--green-dark);
+  color: var(--green);
+  font-family: var(--font-code);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.nano-keys button b {
+  color: var(--bg);
+  background: var(--white);
+  padding: 0 3px;
+  margin-right: 4px;
+  font-weight: normal;
+}
+
+.help-row {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 2ch;
+  padding-left: 2ch;
+}
+
+.help-cmd {
+  flex: 0 0 26ch;
+  max-width: 100%;
+}
+
+.help-desc {
+  flex: 1 1 22ch;
+}
+
+@media (max-width: 600px) {
+  .help-desc { padding-left: 2ch; color: var(--green-dim); }
+}
+
+.output-line.diff-head {
+  color: var(--white);
+  font-weight: bold;
+}
+
+@media (max-width: 600px) {
+  .nano-text { font-size: 16px; }
+}
+
 /* --- On-screen keys (phones and tablets) --- */
 .key-row {
   display: none;

@@ -18,6 +18,8 @@ open index.html
 - 🖥️ **Interactive fake terminal** — type real commands, get real feedback
 - ⌨️ **Tab autocomplete** — completes commands and file paths, and lists candidates when ambiguous, just like a real shell
 - 📚 **5 guided lessons** — from basic navigation to git workflows
+- 🌿 **Realistic git** — branches, merges and merge conflicts, `diff`, `restore`, and a pretend GitHub you can `clone`, `pull` from and `push` to (try `git clone https://github.com/sam/portfolio.git` in the sandbox)
+- ✏️ **Edit files** — a built-in `nano` editor, plus `echo "text" > file` and `>>`
 - 🎮 **Free play sandbox** — experiment with all commands
 - 📺 **Retro CRT effects** — scanlines, flicker, phosphor green
 - 🥚 **Easter eggs** — try `sudo`, `rm -rf /`, `matrix`, `cowsay`, `fortune`

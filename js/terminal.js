@@ -289,6 +289,93 @@ class Terminal {
     this.promptEl.innerHTML = prompt;
   }
 
+  // --- nano-style editor that covers the terminal ---
+  // onSave(text) returns an error message, or null when saved.
+  openEditor(name, content, onSave) {
+    if (this.editorEl) this.editorEl.remove();
+    const ed = document.createElement('div');
+    ed.className = 'nano';
+    ed.setAttribute('role', 'dialog');
+    ed.setAttribute('aria-label', `Editing ${name}. Control O saves, Control X exits.`);
+    ed.innerHTML = `
+      <div class="nano-bar"><span>GNU nano</span><span class="nano-file"></span><span class="nano-state"></span></div>
+      <textarea class="nano-text" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></textarea>
+      <div class="nano-msg" role="status" aria-live="polite"></div>
+      <div class="nano-keys">
+        <button type="button" data-act="save"><b>^O</b> Save</button>
+        <button type="button" data-act="exit"><b>^X</b> Exit</button>
+        <button type="button" data-act="yes" hidden><b>Y</b> Yes</button>
+        <button type="button" data-act="no" hidden><b>N</b> No</button>
+        <button type="button" data-act="cancel" hidden><b>^C</b> Cancel</button>
+      </div>`;
+    const ta = ed.querySelector('.nano-text');
+    const msg = ed.querySelector('.nano-msg');
+    const state = ed.querySelector('.nano-state');
+    ed.querySelector('.nano-file').textContent = name;
+    ta.value = content;
+    let saved = content;
+    let asking = false;
+
+    const btn = act => ed.querySelector(`[data-act="${act}"]`);
+    const setAsking = on => {
+      asking = on;
+      ['save', 'exit'].forEach(a => { btn(a).hidden = on; });
+      ['yes', 'no', 'cancel'].forEach(a => { btn(a).hidden = !on; });
+      msg.textContent = on ? 'Save modified buffer?' : '';
+      if (!on) ta.focus();
+    };
+    const refresh = () => { state.textContent = ta.value !== saved ? 'Modified' : ''; };
+    const save = () => {
+      const error = onSave(ta.value);
+      if (error) { msg.textContent = error; return false; }
+      saved = ta.value;
+      const n = ta.value === '' ? 0 : ta.value.split('\n').length;
+      msg.textContent = `[ Wrote ${n} line${n === 1 ? '' : 's'} ]`;
+      refresh();
+      if (this.onEditorSave) this.onEditorSave(name);
+      return true;
+    };
+    const close = () => {
+      ed.remove();
+      this.editorEl = null;
+      this.inputEl.disabled = false;
+      this.focus();
+    };
+    const exit = () => (ta.value !== saved ? setAsking(true) : close());
+    const act = a => {
+      if (a === 'save') save();
+      else if (a === 'exit') exit();
+      else if (a === 'yes') { if (save()) close(); }
+      else if (a === 'no') close();
+      else if (a === 'cancel') setAsking(false);
+    };
+
+    ed.addEventListener('click', e => {
+      const b = e.target.closest('button[data-act]');
+      if (b) act(b.dataset.act);
+    });
+    ed.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      if (asking) {
+        e.preventDefault();
+        if (k === 'y') act('yes');
+        else if (k === 'n') act('no');
+        else if (k === 'escape' || (e.ctrlKey && k === 'c')) act('cancel');
+        return;
+      }
+      if (e.ctrlKey && (k === 'o' || k === 's')) { e.preventDefault(); act('save'); }
+      else if (e.ctrlKey && k === 'x') { e.preventDefault(); act('exit'); }
+      else if (k === 'escape') { e.preventDefault(); msg.textContent = 'To leave nano, press Ctrl+X'; }
+    });
+    ta.addEventListener('input', () => { refresh(); if (!asking) msg.textContent = ''; });
+
+    this.inputEl.disabled = true;
+    this.container.appendChild(ed);
+    this.editorEl = ed;
+    ta.focus();
+    ta.setSelectionRange(0, 0);
+  }
+
   focus() {
     this.inputEl.focus();
   }

@@ -332,8 +332,15 @@
       const git = fs.getGitState();
       terminal.updatePrompt(fs.getPathString(), git ? git.branch : null);
 
-      // Check lesson tasks
-      if (currentPage === 'lesson' && executedCmd) {
+      if (executedCmd) checkLessonProgress(cmd);
+    };
+
+    // Saving in nano can complete a task too (e.g. fixing a merge conflict)
+    terminal.onEditorSave = (name) => checkLessonProgress(`nano ${name}`);
+  }
+
+  function checkLessonProgress(cmd) {
+      if (currentPage === 'lesson') {
         const result = lessons.checkCommand(cmd, fs);
         if (result.completed) {
           updateTaskList();
@@ -353,7 +360,6 @@
           }
         }
       }
-    };
   }
 
   // --- UI Helpers ---
@@ -469,6 +475,9 @@
     window.visualViewport.addEventListener('resize', fitToViewport);
     fitToViewport();
   }
+
+  // Read-only handle for automated tests and debugging in the console
+  window.TerminalApp = { get fs() { return fs; }, get lessons() { return lessons; } };
 
   // --- Init ---
   window.addEventListener('hashchange', handleRoute);
