@@ -105,7 +105,7 @@
     const progress = lessons.getProgress();
 
     const icons = ['📂', '📝', '🔀', '🌿', '🚀'];
-    const statusIcons = { completed: '✅', unlocked: '🔓', locked: '🔒' };
+    const statusIcons = { completed: '✅', unlocked: '▸' };
 
     const cards = LESSONS.map((lesson, i) => {
       const completed = lessons.isLessonCompleted(lesson.id);
@@ -137,7 +137,7 @@
           <p class="lessons-hub-desc">
             ${progress.completed === progress.total
               ? '🎉 All lessons completed! You can replay any lesson below.'
-              : `Master the terminal one step at a time. Complete each lesson to unlock the next.`
+              : `Master the terminal one step at a time. Lessons build on each other, but every one is open: start wherever you like.`
             }
           </p>
           <div class="lessons-hub-progress">
@@ -174,8 +174,8 @@
           <div class="lesson-title">${lesson.title}</div>
           <div class="lesson-desc">${lesson.description}</div>
         </div>
-        <div class="lesson-tasks">
-          <h3>▸ TASKS</h3>
+        <details class="lesson-tasks" id="lesson-tasks" ${isPhone() ? '' : 'open'}>
+          <summary><h3>TASKS <span id="task-count">0/${lesson.tasks.length} done</span></h3></summary>
           <ul class="task-list" id="task-list">
             ${lesson.tasks.map((t, i) => `
               <li class="task-item ${i === 0 ? 'current' : ''}" data-index="${i}"
@@ -184,24 +184,8 @@
               </li>
             `).join('')}
           </ul>
-        </div>
-        <div class="terminal-container" id="terminal-container">
-          <div class="terminal-title-bar">
-            <span class="terminal-dot dot-red"></span>
-            <span class="terminal-dot dot-yellow"></span>
-            <span class="terminal-dot dot-green"></span>
-            <span class="terminal-title-text">Terminal — Lesson ${lesson.id}: ${lesson.title}</span>
-          </div>
-          <div class="terminal-output" id="terminal-output" role="log" aria-live="polite" aria-label="Terminal output"></div>
-          <div class="terminal-input-line">
-            <span class="prompt" id="terminal-prompt">
-              <span class="path">${fs.getPathString()}</span> $
-            </span>
-            <input type="text" id="terminal-input" autofocus autocomplete="off" spellcheck="false"
-              aria-label="Terminal command input. Press Tab to autocomplete."
-              placeholder="Type a command here... (Tab to autocomplete)">
-          </div>
-        </div>
+        </details>
+        ${terminalMarkup(`Terminal — Lesson ${lesson.id}: ${lesson.title}`, fs.getPathString())}
         <div class="lesson-nav">
           <a href="#lessons" class="btn" style="font-size:0.875rem; padding:4px 16px;">← All Lessons</a>
           ${lessonId < LESSONS.length ? `<a href="#lesson/${lessonId + 1}" class="btn btn-secondary" style="font-size:0.875rem; padding:4px 16px;">Next →</a>` : `<a href="#sandbox" class="btn btn-secondary" style="font-size:0.875rem; padding:4px 16px;">Sandbox →</a>`}
@@ -235,30 +219,78 @@
           <h2>▸ FREE PLAY SANDBOX</h2>
           <p>All commands unlocked. Experiment freely! Type 'help' for commands.</p>
         </div>
+        ${terminalMarkup('Terminal — Sandbox Mode', '~')}
+      </div>
+    `;
+
+    initTerminal();
+    if (isPhone()) {
+      // The boxed banner is wider than a phone screen
+      terminal.success('Welcome to Terminal Luminelt!');
+      terminal.info('Type commands below and watch what happens.');
+      terminal.info("Type 'help' for a list of commands.");
+    } else {
+      terminal.writeAscii(AsciiArt.welcome);
+    }
+    terminal.writeLine('');
+    terminal.focus();
+  }
+
+  // --- Shared terminal markup ---
+  function isPhone() {
+    return window.matchMedia('(max-width: 600px)').matches;
+  }
+
+  function terminalMarkup(title, path) {
+    return `
         <div class="terminal-container" id="terminal-container">
           <div class="terminal-title-bar">
             <span class="terminal-dot dot-red"></span>
             <span class="terminal-dot dot-yellow"></span>
             <span class="terminal-dot dot-green"></span>
-            <span class="terminal-title-text">Terminal — Sandbox Mode</span>
+            <span class="terminal-title-text">${title}</span>
           </div>
           <div class="terminal-output" id="terminal-output" role="log" aria-live="polite" aria-label="Terminal output"></div>
           <div class="terminal-input-line">
-            <span class="prompt" id="terminal-prompt">
-              <span class="path">~</span> $
-            </span>
-            <input type="text" id="terminal-input" autofocus autocomplete="off" spellcheck="false"
+            <span class="prompt" id="terminal-prompt"><span class="path">${path}</span> $</span>
+            <input type="text" id="terminal-input" autocomplete="off" autocapitalize="off" autocorrect="off"
+              spellcheck="false" enterkeyhint="send"
               aria-label="Terminal command input. Press Tab to autocomplete."
               placeholder="Type a command here... (Tab to autocomplete)">
           </div>
-        </div>
-      </div>
-    `;
+          <div class="key-row" role="toolbar" aria-label="Terminal keys">
+            <button type="button" class="key-btn" data-key="tab" aria-label="Tab: autocomplete">Tab</button>
+            <button type="button" class="key-btn" data-key="up" aria-label="Previous command">↑</button>
+            <button type="button" class="key-btn" data-key="down" aria-label="Next command">↓</button>
+            <button type="button" class="key-btn" data-key="cancel" aria-label="Control C: cancel the line">Ctrl+C</button>
+            <button type="button" class="key-btn" data-key="clear" aria-label="Clear the screen">clear</button>
+            <button type="button" class="key-btn key-enter" data-key="enter" aria-label="Enter: run the command">⏎</button>
+          </div>
+        </div>`;
+  }
 
-    initTerminal();
-    terminal.writeAscii(AsciiArt.welcome);
-    terminal.writeLine('');
-    terminal.focus();
+  // On-screen keys for phones, which have no Tab, arrows or Ctrl.
+  function bindKeyRow() {
+    const row = document.querySelector('.key-row');
+    if (!row) return;
+    // pointerdown + preventDefault keeps focus (and the phone keyboard) in the input
+    row.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.key-btn')) e.preventDefault();
+    });
+    row.addEventListener('click', (e) => {
+      const btn = e.target.closest('.key-btn');
+      if (!btn || !terminal) return;
+      const actions = {
+        tab: () => terminal.complete(),
+        up: () => terminal.historyPrev(),
+        down: () => terminal.historyNext(),
+        cancel: () => terminal.cancelLine(),
+        clear: () => terminal.clear(),
+        enter: () => terminal.submit(),
+      };
+      (actions[btn.dataset.key] || (() => {}))();
+      terminal.focus();
+    });
   }
 
   // --- Terminal Init ---
@@ -269,6 +301,8 @@
     const output = document.getElementById('terminal-output');
 
     terminal = new Terminal(container, input, prompt, output);
+    bindKeyRow();
+    terminal.updatePrompt(fs.getPathString(), fs.getGitState() ? fs.getGitState().branch : null);
     terminal.soundEnabled = soundEnabled;
     commands = new CommandHandler(fs, terminal);
 
@@ -324,6 +358,10 @@
 
   // --- UI Helpers ---
   function updateTaskList() {
+    const count = document.getElementById('task-count');
+    if (count && lessons.currentLesson) {
+      count.textContent = `${Math.min(lessons.currentTaskIndex, lessons.currentLesson.tasks.length)}/${lessons.currentLesson.tasks.length} done`;
+    }
     const taskItems = document.querySelectorAll('.task-item');
     taskItems.forEach((item, i) => {
       item.classList.remove('current', 'completed');
@@ -415,6 +453,22 @@
     soundToggle.setAttribute('aria-label', soundEnabled ? 'Mute keyboard sounds' : 'Unmute keyboard sounds');
     if (terminal) terminal.soundEnabled = soundEnabled;
   });
+
+  // --- Phone keyboard ---
+  // When the on-screen keyboard opens, shrink the app to the visible area so
+  // the input line and the latest output stay in view.
+  function fitToViewport() {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    document.documentElement.style.setProperty('--app-h', `${vv.height}px`);
+    window.scrollTo(0, 0);
+    const out = document.getElementById('terminal-output');
+    if (out) out.scrollTop = out.scrollHeight;
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', fitToViewport);
+    fitToViewport();
+  }
 
   // --- Init ---
   window.addEventListener('hashchange', handleRoute);

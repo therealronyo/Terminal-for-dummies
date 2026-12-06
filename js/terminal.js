@@ -22,44 +22,82 @@ class Terminal {
     this.inputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        const cmd = this.inputEl.value.trim();
-        if (cmd) {
-          this.history.push(cmd);
-          this.historyIndex = this.history.length;
-          this._echoCommand(cmd);
-          this.inputEl.value = '';
-          if (this.onCommand) this.onCommand(cmd);
-        }
+        this.submit();
       } else if (e.key === 'Tab') {
         e.preventDefault();
-        this._handleTab();
+        this.complete();
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        if (this.historyIndex > 0) {
-          this.historyIndex--;
-          this.inputEl.value = this.history[this.historyIndex];
-        }
+        this.historyPrev();
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        if (this.historyIndex < this.history.length - 1) {
-          this.historyIndex++;
-          this.inputEl.value = this.history[this.historyIndex];
-        } else {
-          this.historyIndex = this.history.length;
-          this.inputEl.value = '';
-        }
+        this.historyNext();
       } else if (e.key === 'l' && e.ctrlKey) {
         e.preventDefault();
         this.clear();
+      } else if (e.key === 'c' && e.ctrlKey && !e.metaKey &&
+                 this.inputEl.selectionStart === this.inputEl.selectionEnd) {
+        // Ctrl+C with nothing selected cancels the line, like a real shell.
+        // With text selected it still copies.
+        e.preventDefault();
+        this.cancelLine();
       }
 
       if (this.soundEnabled && this._isTypingKey(e)) this._playKeySound();
     });
 
-    // Always focus input when clicking terminal
-    this.container.addEventListener('click', () => {
+    // Focus the input when the terminal is tapped, but not when the user is
+    // selecting output text to copy it.
+    this.container.addEventListener('click', (e) => {
+      if (e.target.closest('button, a')) return;
+      const sel = window.getSelection && window.getSelection();
+      if (sel && sel.toString()) return;
       this.inputEl.focus();
     });
+  }
+
+  // --- Actions (keyboard and the on-screen key row both use these) ---
+  submit() {
+    const cmd = this.inputEl.value.trim();
+    if (!cmd) return;
+    this.history.push(cmd);
+    this.historyIndex = this.history.length;
+    this._echoCommand(cmd);
+    this.inputEl.value = '';
+    if (this.onCommand) this.onCommand(cmd);
+  }
+
+  complete() {
+    this._handleTab();
+  }
+
+  historyPrev() {
+    if (this.historyIndex > 0) {
+      this.historyIndex--;
+      this._setInput(this.history[this.historyIndex]);
+    }
+  }
+
+  historyNext() {
+    if (this.historyIndex < this.history.length - 1) {
+      this.historyIndex++;
+      this._setInput(this.history[this.historyIndex]);
+    } else {
+      this.historyIndex = this.history.length;
+      this._setInput('');
+    }
+  }
+
+  cancelLine() {
+    this._echoCommand(this.inputEl.value + '^C');
+    this.historyIndex = this.history.length;
+    this._setInput('');
+  }
+
+  _setInput(text) {
+    this.inputEl.value = text;
+    const end = text.length;
+    try { this.inputEl.setSelectionRange(end, end); } catch { /* ignore */ }
   }
 
   // Only click for keys that actually change the line — not modifiers,
@@ -175,12 +213,9 @@ class Terminal {
     line.classList.add('output-line');
     if (className) line.classList.add(className);
     line.classList.add('animate-in');
-    // If it looks like it has HTML, use innerHTML
-    if (text.includes('<span') || text.includes('<br')) {
-      line.innerHTML = text;
-    } else {
-      line.textContent = text;
-    }
+    // Always plain text: anything typed by the user must never become HTML.
+    // Use writeHTML for output that needs markup (and escape what goes in it).
+    line.textContent = text;
     this.outputEl.appendChild(line);
     this._scrollToBottom();
   }

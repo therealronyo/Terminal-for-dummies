@@ -32,6 +32,9 @@ open index.html
 | `Tab` | Autocomplete command or path |
 | `↑` / `↓` | Cycle through command history |
 | `Ctrl` + `L` | Clear the screen |
+| `Ctrl` + `C` | Cancel the line you're typing |
+
+On phones and tablets, an on-screen key row gives you Tab, ↑, ↓, Ctrl+C, clear and Enter.
 
 ## Lessons
 

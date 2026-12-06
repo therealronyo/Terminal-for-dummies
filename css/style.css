@@ -91,6 +91,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: var(--app-h, 100dvh);
   max-width: 1200px;
   margin: 0 auto;
   padding: 10px;
@@ -519,11 +520,40 @@ body {
   flex-shrink: 0;
 }
 
+.lesson-tasks summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 2px 0;
+}
+
+.lesson-tasks summary::-webkit-details-marker {
+  display: none;
+}
+
+.lesson-tasks summary::before {
+  content: '▸ ';
+  color: var(--amber);
+}
+
+.lesson-tasks[open] summary::before {
+  content: '▾ ';
+}
+
 .lesson-tasks h3 {
+  display: inline;
   font-size: 0.875rem;
+  font-weight: normal;
   color: var(--amber);
   letter-spacing: 1px;
-  margin-bottom: 4px;
+}
+
+.lesson-tasks h3 span {
+  color: var(--green-dim);
+  margin-left: 8px;
+}
+
+.lesson-tasks[open] .task-list {
+  margin-top: 4px;
 }
 
 .task-list {
@@ -595,6 +625,7 @@ body {
 .terminal-output {
   flex: 1;
   overflow-y: auto;
+  overflow-x: auto;
   padding: 12px;
   font-family: var(--font-code);
   font-size: 0.9375rem;
@@ -642,6 +673,8 @@ body {
 }
 
 .output-line.ascii {
+  white-space: pre; /* never re-wrap ASCII art; scroll sideways instead */
+  word-break: normal;
   color: var(--green);
   text-shadow: var(--glow-strength);
   line-height: 1.15;
@@ -710,6 +743,48 @@ body {
 
 #terminal-input::placeholder {
   color: var(--green-dark);
+}
+
+/* --- On-screen keys (phones and tablets) --- */
+.key-row {
+  display: none;
+  gap: 6px;
+  padding: 6px 8px 8px;
+  background: var(--bg-lighter);
+  border-top: 1px solid var(--green-dark);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.key-btn {
+  flex: 1 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  background: var(--bg-terminal);
+  border: 1px solid var(--green-dark);
+  color: var(--green);
+  font-family: var(--font-code);
+  font-size: 0.875rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.key-btn:active {
+  background: var(--green);
+  color: var(--bg);
+}
+
+.key-enter {
+  color: var(--bg);
+  background: var(--green);
+  border-color: var(--green);
+  font-weight: bold;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .key-row { display: flex; }
 }
 
 /* --- Lesson Navigation --- */
@@ -827,6 +902,34 @@ body {
 @media (max-width: 480px) {
   .ascii-logo { font-size: 0.375rem; }
   .app-title { display: none; }
+}
+
+/* Phones: give the terminal the room, keep the top bar on one screen width */
+@media (max-width: 600px) {
+  #app { padding: 4px; }
+  #top-bar { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
+  #nav-bar { order: 3; width: 100%; justify-content: space-between; }
+  .nav-link { flex: 1; text-align: center; padding: 8px 4px; }
+  .top-bar-right { gap: 6px; margin-left: auto; }
+  .text-size-label { display: none; }
+  .icon-btn { min-width: 36px; min-height: 36px; }
+  #page-content { margin-top: 4px; }
+  .lesson-header { padding: 8px 10px; }
+  .lesson-title { font-size: 1.25rem; }
+  .lesson-desc { display: none; }
+  .lesson-tasks { padding: 6px 10px; }
+  .lesson-tasks summary { min-height: 32px; display: flex; align-items: center; }
+  .lesson-tasks summary::before { margin-right: 4px; }
+  .task-list { max-height: 30vh; overflow-y: auto; }
+  .terminal-container { min-height: 180px; }
+  .terminal-output { padding: 8px; }
+  .terminal-input-line { padding: 6px 8px; }
+  /* 16px stops iOS from zooming the page when the input gets focus */
+  #terminal-input, .prompt { font-size: 16px; }
+  #terminal-input { min-width: 0; }
+  .prompt { max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+  .lesson-nav { padding: 6px 10px; }
+  .sandbox-header { padding: 6px 10px; }
 }
 
 /* --- Accessibility --- */

@@ -2,6 +2,11 @@
 // Command Registry & Handlers
 // ============================================
 
+// Names and messages come from what the user typed: never treat them as HTML.
+function esc(text) {
+  return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 class CommandHandler {
   constructor(fs, terminal) {
     this.fs = fs;
@@ -17,74 +22,75 @@ class CommandHandler {
     };
 
     this.commands['ls'] = (args) => {
-      const flags = args.filter(a => a.startsWith('-')).join('');
-      const result = this.fs.ls(flags);
-      if (result.error) { this.terminal.error(result.error); return; }
-
-      if (result.long) {
-        this.terminal.writeLine(`total ${result.items.length}`);
-        result.items.forEach(item => {
-          const typeColor = item.type === 'dir' ? 'dir-name' : 'file-name';
-          this.terminal.writeHTML(
-            `${item.perms}  1 designer  staff  ${String(item.size).padStart(5)}  ${item.date}  <span class="${typeColor}">${item.name}${item.type === 'dir' ? '/' : ''}</span>`
-          );
-        });
-      } else {
-        if (result.items.length === 0) {
-          this.terminal.info('(empty directory)');
-        } else {
-          const output = result.items.map(item => {
-            if (item.type === 'dir') return `<span class="dir-name">${item.name}/</span>`;
-            return `<span class="file-name">${item.name}</span>`;
-          }).join('   ');
-          this.terminal.writeHTML(output);
+      const { flags, operands } = CommandHandler._split(args);
+      const targets = operands.length ? operands : [undefined];
+      targets.forEach((target, idx) => {
+        const result = this.fs.ls(flags, target);
+        if (result.error) { this.terminal.error(result.error); return; }
+        if (targets.length > 1) {
+          if (idx > 0) this.terminal.writeLine('');
+          this.terminal.writeLine(`${target}:`);
         }
-      }
+        this._printListing(result);
+      });
     };
 
     this.commands['cd'] = (args) => {
       const result = this.fs.cd(args[0]);
       if (result.error) this.terminal.error(result.error);
+      if (result.printPath) this.terminal.writeLine(result.printPath);
       this._updatePrompt();
     };
 
     this.commands['mkdir'] = (args) => {
-      const result = this.fs.mkdir(args[0]);
-      if (result.error) this.terminal.error(result.error);
+      const { flags, operands } = CommandHandler._split(args);
+      if (!operands.length) { this.terminal.error('usage: mkdir [-p] directory ...'); return; }
+      operands.forEach(name => this._report(this.fs.mkdir(name, flags)));
     };
 
     this.commands['touch'] = (args) => {
-      const result = this.fs.touch(args[0]);
-      if (result.error) this.terminal.error(result.error);
+      const { operands } = CommandHandler._split(args);
+      if (!operands.length) { this.terminal.error('usage: touch file ...'); return; }
+      operands.forEach(name => this._report(this.fs.touch(name)));
     };
 
     this.commands['cat'] = (args) => {
-      const result = this.fs.cat(args[0]);
-      if (result.error) { this.terminal.error(result.error); return; }
-      this.terminal.writeLine(result.content);
+      const { operands } = CommandHandler._split(args);
+      if (!operands.length) { this.terminal.error('usage: cat file ...'); return; }
+      operands.forEach(name => {
+        const result = this.fs.cat(name);
+        if (result.error) this.terminal.error(result.error);
+        else this.terminal.writeLine(result.content);
+      });
     };
 
     this.commands['rm'] = (args) => {
-      // Check for special easter egg first
-      const full = args.join(' ');
-      if (full.includes('-rf /') || full.includes('-rf ~') || full.includes('-rf *')) {
+      const { flags, operands } = CommandHandler._split(args);
+      const recursive = /[rR]/.test(flags);
+      // Only the truly destructive targets get the joke; "rm -rf ~/Documents"
+      // is a normal delete.
+      if (recursive && operands.some(o => ['/', '/*', '~', '~/', '~/*', '*'].includes(o))) {
         this._easterEggRmRf();
         return;
       }
-      const flags = args.filter(a => a.startsWith('-')).join('');
-      const name = args.filter(a => !a.startsWith('-'))[0];
-      const result = this.fs.rm(name, flags);
-      if (result.error) this.terminal.error(result.error);
+      if (!operands.length) { this.terminal.error('usage: rm [-r] [-f] file ...'); return; }
+      operands.forEach(name => this._report(this.fs.rm(name, flags)));
+      this._updatePrompt(); // removing the current folder moves you up
     };
 
     this.commands['cp'] = (args) => {
-      const result = this.fs.cp(args[0], args[1]);
-      if (result.error) this.terminal.error(result.error);
+      const { flags, operands } = CommandHandler._split(args);
+      if (operands.length < 2) { this.terminal.error('usage: cp [-r] source target'); return; }
+      const dest = operands[operands.length - 1];
+      operands.slice(0, -1).forEach(src => this._report(this.fs.cp(src, dest, flags)));
     };
 
     this.commands['mv'] = (args) => {
-      const result = this.fs.mv(args[0], args[1]);
-      if (result.error) this.terminal.error(result.error);
+      const { operands } = CommandHandler._split(args);
+      if (operands.length < 2) { this.terminal.error('usage: mv source target'); return; }
+      const dest = operands[operands.length - 1];
+      operands.slice(0, -1).forEach(src => this._report(this.fs.mv(src, dest)));
+      this._updatePrompt(); // moving the current folder takes you along
     };
 
     this.commands['clear'] = () => {
@@ -148,7 +154,7 @@ class CommandHandler {
       switch (subCmd) {
         case 'init': {
           const result = this.fs.gitInit();
-          if (result.error) { this.terminal.warning(result.error); return; }
+          if (result.reinitialized) { this.terminal.warning(`Reinitialized existing Git repository in ${result.path}`); return; }
           this.terminal.success(`Initialized empty Git repository in ${result.path}`);
           this._updatePrompt();
           break;
@@ -156,18 +162,22 @@ class CommandHandler {
         case 'status': {
           const result = this.fs.gitStatus();
           if (result.error) { this.terminal.error(result.error); return; }
+          const pad = kind => (kind + ':').padEnd(12);
           this.terminal.writeLine(`On branch ${result.branch}`);
           if (result.staged.length > 0) {
+            this.terminal.writeLine('');
             this.terminal.success('Changes to be committed:');
-            result.staged.forEach(f => this.terminal.writeHTML(`  <span class="success">  new file:   ${f}</span>`));
+            result.staged.forEach(f => this.terminal.writeHTML(`<span class="success">        ${esc(pad(f.kind))}${esc(f.file)}</span>`));
           }
           if (result.modified.length > 0) {
+            this.terminal.writeLine('');
             this.terminal.warning('Changes not staged for commit:');
-            result.modified.forEach(f => this.terminal.writeHTML(`  <span class="warning">  modified:   ${f}</span>`));
+            result.modified.forEach(f => this.terminal.writeHTML(`<span class="error">        ${esc(pad(f.kind))}${esc(f.file)}</span>`));
           }
           if (result.untracked.length > 0) {
-            this.terminal.error('Untracked files:');
-            result.untracked.forEach(f => this.terminal.writeHTML(`  <span class="error">  ${f}</span>`));
+            this.terminal.writeLine('');
+            this.terminal.warning('Untracked files:');
+            result.untracked.forEach(f => this.terminal.writeHTML(`<span class="error">        ${esc(f)}</span>`));
           }
           if (result.staged.length === 0 && result.untracked.length === 0 && result.modified.length === 0) {
             this.terminal.info('nothing to commit, working tree clean');
@@ -175,33 +185,50 @@ class CommandHandler {
           break;
         }
         case 'add': {
-          const file = subArgs[0];
-          if (!file) { this.terminal.error('Nothing specified, nothing added.'); return; }
-          const result = this.fs.gitAdd(file);
-          if (result.error) { this.terminal.error(result.error); return; }
+          const targets = subArgs.filter(a => a !== '--');
+          if (!targets.length) { this.terminal.error('Nothing specified, nothing added.'); this.terminal.info('Maybe you wanted to say \'git add .\'?'); return; }
+          targets.forEach(t => {
+            const result = this.fs.gitAdd(t);
+            if (result.error) this.terminal.error(result.error);
+          });
           break;
         }
         case 'commit': {
           let message = '';
-          const mIdx = subArgs.indexOf('-m');
+          const mIdx = subArgs.findIndex(a => a === '-m' || a === '-am');
           if (mIdx !== -1 && subArgs[mIdx + 1]) {
-            message = subArgs.slice(mIdx + 1).join(' ').replace(/^["']|["']$/g, '');
+            message = subArgs.slice(mIdx + 1).join(' ');
           }
-          if (!message) {
-            this.terminal.error('error: switch `m\' requires a value');
+          if (mIdx === -1) {
+            this.terminal.error('This practice terminal has no text editor, so add a message with -m:');
+            this.terminal.info('  git commit -m "Describe your change"');
             return;
           }
+          if (!message) {
+            this.terminal.error("error: switch `m' requires a value");
+            return;
+          }
+          if (subArgs[mIdx] === '-am') this.fs.gitAdd('-A');
           const result = this.fs.gitCommit(message);
           if (result.error) { this.terminal.error(result.error); return; }
-          this.terminal.success(`[main ${result.hash}] ${message}`);
-          this.terminal.info(` ${result.filesChanged} file(s) changed`);
+          this.terminal.success(`[${result.branch}${result.root ? ' (root-commit)' : ''} ${result.hash}] ${message}`);
+          this.terminal.info(` ${result.filesChanged} file${result.filesChanged === 1 ? '' : 's'} changed`);
           break;
         }
         case 'log': {
           const result = this.fs.gitLog();
           if (result.error) { this.terminal.error(result.error); return; }
+          const oneline = subArgs.includes('--oneline');
           result.commits.forEach((c, i) => {
-            this.terminal.writeHTML(`<span class="warning">commit ${c.hash}</span> ${i === 0 ? `<span class="git-branch">(HEAD -> ${result.branch})</span>` : ''}`);
+            const head = i === 0 ? ` <span class="git-branch">(HEAD -&gt; ${esc(result.branch)})</span>` : '';
+            if (oneline) {
+              this.terminal.writeHTML(`<span class="warning">${esc(c.hash)}</span>${head} ${esc(c.message)}`);
+              return;
+            }
+            this.terminal.writeHTML(`<span class="warning">commit ${esc(c.hash)}</span>${head}`);
+            this.terminal.writeLine('Author: Designer <designer@example.com>');
+            this.terminal.writeLine(`Date:   ${c.date}`);
+            this.terminal.writeLine('');
             this.terminal.info(`    ${c.message}`);
             this.terminal.writeLine('');
           });
@@ -213,8 +240,10 @@ class CommandHandler {
           this.terminal.info('Enumerating objects: done.');
           this.terminal.info('Counting objects: 100%, done.');
           this.terminal.info('Writing objects: 100%, done.');
-          this.terminal.success(`To github.com:designer/my-site.git`);
-          this.terminal.success(`   main -> main`);
+          this.terminal.writeLine(`To github.com:designer/${result.repoName}.git`);
+          this.terminal.success(result.isNew
+            ? ` * [new branch]      ${result.branch} -> ${result.branch}`
+            : `   ${result.branch} -> ${result.branch}`);
           break;
         }
         case 'branch': {
@@ -222,29 +251,35 @@ class CommandHandler {
           if (result.error) { this.terminal.error(result.error); return; }
           result.branches.forEach(b => {
             if (b === result.current) {
-              this.terminal.writeHTML(`* <span class="success">${b}</span>`);
+              this.terminal.writeHTML(`* <span class="success">${esc(b)}</span>`);
             } else {
               this.terminal.writeLine(`  ${b}`);
             }
           });
           break;
         }
+        case 'switch':
         case 'checkout': {
-          const createFlag = subArgs.includes('-b');
-          const branchName = subArgs.filter(a => a !== '-b')[0];
-          if (!branchName) { this.terminal.error('error: please specify a branch'); return; }
+          const createFlag = subArgs.includes('-b') || subArgs.includes('-c');
+          const branchName = subArgs.filter(a => !a.startsWith('-'))[0];
+          if (!branchName) { this.terminal.error('error: please name a branch, e.g. git ' + subCmd + (subCmd === 'switch' ? ' -c' : ' -b') + ' feature'); return; }
           const result = this.fs.gitCheckout(branchName, createFlag);
           if (result.error) { this.terminal.error(result.error); return; }
           if (result.created) {
             this.terminal.success(`Switched to a new branch '${result.branch}'`);
+          } else if (result.already) {
+            this.terminal.info(`Already on '${result.branch}'`);
           } else {
             this.terminal.success(`Switched to branch '${result.branch}'`);
           }
           this._updatePrompt();
           break;
         }
+        case undefined:
+          this.terminal.error('usage: git <command> — try git status, git add, git commit, git log');
+          break;
         default:
-          this.terminal.error(`git: '${subCmd}' is not a git command. See 'help'.`);
+          this.terminal.error(`git: '${subCmd}' is not a git command in this practice terminal. Type 'help' to see the ones you can use.`);
       }
     };
 
@@ -279,8 +314,8 @@ class CommandHandler {
     };
 
     this.commands['vim'] = () => {
-      this.terminal.error('ERROR: You opened vim. Nobody knows how to exit vim.');
-      this.terminal.info('Just kidding. Press Ctrl+C in real vim and type :q!');
+      this.terminal.error('You opened vim. Nobody knows how to exit vim. 😱');
+      this.terminal.info('Just kidding: in real vim, press Esc, then type :q! and Enter to quit without saving.');
     };
 
     this.commands['nano'] = () => {
@@ -289,11 +324,44 @@ class CommandHandler {
     };
   }
 
+  // Separate "-la" style flags from the names/paths after a command.
+  static _split(args) {
+    const flags = args.filter(a => a.length > 1 && a.startsWith('-') && a !== '--').map(a => a.replace(/^-+/, '')).join('');
+    const operands = args.filter(a => !(a.length > 1 && a.startsWith('-')));
+    return { flags, operands };
+  }
+
+  _report(result) {
+    if (result && result.error) this.terminal.error(result.error);
+  }
+
+  _printListing(result) {
+    if (result.long) {
+      this.terminal.writeLine(`total ${result.items.length}`);
+      result.items.forEach(item => {
+        const typeColor = item.type === 'dir' ? 'dir-name' : 'file-name';
+        this.terminal.writeHTML(
+          `${item.perms}  1 designer  staff  ${String(item.size).padStart(5)}  ${esc(item.date)}  <span class="${typeColor}">${esc(item.name)}${item.type === 'dir' ? '/' : ''}</span>`
+        );
+      });
+      return;
+    }
+    if (result.items.length === 0) {
+      this.terminal.info('(empty directory)');
+      return;
+    }
+    this.terminal.writeHTML(result.items.map(item => item.type === 'dir'
+      ? `<span class="dir-name">${esc(item.name)}/</span>`
+      : `<span class="file-name">${esc(item.name)}</span>`
+    ).join('   '));
+  }
+
   getCommandNames() {
     return Object.keys(this.commands).sort();
   }
 
-  execute(cmdString) {    const parts = this._parse(cmdString);
+  execute(cmdString) {
+    const parts = this._parse(cmdString);
     if (parts.length === 0) return null;
 
     const cmd = parts[0];
