@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Terminal Luminelt improvement plan</title>
+<title>Terminal for Dummies improvement plan</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=IBM+Plex+Sans:wght@400;600;700&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -87,13 +87,13 @@ td.s{white-space:nowrap;width:4.5em}
 <header class="band hero">
  <div class="wrap">
   <div>
-   <h1>Terminal Luminelt: improvement plan</h1>
+   <h1>Terminal for Dummies: improvement plan</h1>
    <p class="lede">The lesson flow and the retro look already work. The fake shell is where beginners get stuck: Tab completion suggests paths that commands then reject, and <code>git status</code> gives wrong answers after a commit. Fix the shell first. Then rebuild the git model so it can support the new <b>Git &amp; GitHub</b> track you asked for (clone, branches, push, pull, PRs, main vs master, conflicts). Teaching upgrades and polish come after that.</p>
-   <p class="meta">I reviewed every file on the default branch. Nothing has been changed yet. Sizes are rough: S is under 2 hours, M is half a day to a day, L is several days.</p>
+   <p class="meta">I reviewed every file on the default branch. No app code has been changed yet. Updated with your decisions (see the end of the page). Sizes are rough: S is under 2 hours, M is half a day to a day, L is several days.</p>
   </div>
   <div class="term" role="img" aria-label="Roadmap drawn as a git commit graph: five phases on main, with the Git and GitHub track as a feature branch merged in after the engine rebuild">
-   <div class="bar"><i></i><i></i><i></i><span>~/terminal-luminelt — git log --graph</span></div>
-<pre class="graph"><span class="g">*</span>   <span class="h">e5c0a91</span> <span class="p">(HEAD -&gt; main)</span> Polish: a11y, mobile, tests <span class="d">11 items</span>
+   <div class="bar"><i></i><i></i><i></i><span>~/terminal-for-dummies — git log --graph</span></div>
+<pre class="graph"><span class="g">*</span>   <span class="h">e5c0a91</span> <span class="p">(HEAD -&gt; main)</span> Polish: a11y, tests, rename <span class="d">10 items</span>
 <span class="g">*</span>   <span class="h">d4b7f22</span> Teach better: hints, why, file tree    <span class="d">9 items</span>
 <span class="g">*</span>   <span class="h">c91e3a0</span> Merge branch <span class="b">'git-collab-track'</span>
 <span class="g">|</span><span class="b">\</span>
@@ -101,7 +101,7 @@ td.s{white-space:nowrap;width:4.5em}
 <span class="g">|</span> <span class="b">*</span> <span class="h">b27a6e4</span> <span class="b">Fake GitHub panel + teammate bot</span>      <span class="d">L</span>
 <span class="g">|</span><span class="b">/</span>
 <span class="g">*</span>   <span class="h">a7d3c18</span> Rebuild git engine: commits, remotes   <span class="d">L</span>
-<span class="g">*</span>   <span class="h">a1f3c2e</span> Fix the fake shell                     <span class="d">10 bugs</span>
+<span class="g">*</span>   <span class="h">a1f3c2e</span> Fix the shell + phone support          <span class="d">13 items</span>
 <span class="g">*</span>   <span class="h">0000001</span> <span class="d">v2 as it is today</span></pre>
   </div>
  </div>
@@ -109,7 +109,7 @@ td.s{white-space:nowrap;width:4.5em}
 
 <nav class="band toc scroll" style="padding-block:0" aria-label="Sections">
  <div class="wrap" style="display:flex;flex-wrap:wrap;gap:4px 22px">
-  <a href="#order">Order</a><a href="#fix">1 Fix the shell</a><a href="#engine">2 Git engine</a><a href="#track">3 Git &amp; GitHub track</a><a href="#teach">4 Teach better</a><a href="#polish">5 Polish</a><a href="#questions">Open questions</a>
+  <a href="#order">Order</a><a href="#fix">1 Fix the shell</a><a href="#engine">2 Git engine</a><a href="#track">3 Git &amp; GitHub track</a><a href="#teach">4 Teach better</a><a href="#polish">5 Polish</a><a href="#questions">Decisions</a>
  </div>
 </nav>
 
@@ -118,19 +118,19 @@ td.s{white-space:nowrap;width:4.5em}
   <h2>Do it in this order, because each phase unblocks the next</h2>
   <p class="sub">The git engine rebuild fixes the <code>git status</code> bug and is also the foundation for the new collaboration track, so it comes before the new lessons.</p>
   <div class="order">
-   <div><b>1 · Shell</b><span>Beginners stop hitting dead ends.</span></div>
+   <div><b>1 · Shell</b><span>Beginners stop hitting dead ends, on laptops and phones.</span></div>
    <div><b>2 · Engine</b><span>Real commits, file snapshots, remotes, merges.</span></div>
    <div><b>3 · Git track</b><span>Lessons 6–10 with a fake GitHub.</span></div>
    <div><b>4 · Teaching</b><span>Hints on demand, the reason behind each step, a live file tree.</span></div>
-   <div><b>5 · Polish</b><span>Accessibility, mobile, tests, naming.</span></div>
+   <div><b>5 · Polish</b><span>Accessibility, tests, the new name.</span></div>
   </div>
  </div>
 </section>
 
 <section class="band" id="fix">
  <div class="wrap">
-  <h2>1. Fix the fake shell: ten bugs a beginner will hit</h2>
-  <p class="sub">Each one either rejects a correct command or teaches something wrong. That hurts most in an app for people who are new to the terminal.</p>
+  <h2>1. Fix the fake shell and make it work on phones</h2>
+  <p class="sub">Each one either rejects a correct command or teaches something wrong. That hurts most in an app for people who are new to the terminal. Phone support moved up into this phase because you said phones matter.</p>
   <div class="scroll"><table class="stack" id="t-fix"></table></div>
  </div>
 </section>
@@ -154,6 +154,7 @@ td.s{white-space:nowrap;width:4.5em}
     <li><b>Remote panel</b> beside the terminal: origin's branches and their latest commits, ahead/behind badges (“main is 1 behind origin/main”).</li>
     <li><b>Commit graph</b> in the panel, drawn the same way as the graph at the top of this page, updating after every command.</li>
     <li><b>PR card</b> styled like a code review page (title, diff, Sam's comment, a green Merge button), so learners see where a pull request actually lives.</li>
+    <li><b>On phones</b> the remote panel and PR card become a tab beside the terminal, so neither gets squeezed.</li>
    </ul>
    <ul>
     <li><b>Teammate bot</b>: scripted events (“Sam pushed 1 commit to main”) triggered by lesson steps. This is what makes pull and conflicts necessary.</li>
@@ -182,15 +183,15 @@ td.s{white-space:nowrap;width:4.5em}
 
 <section class="band" id="questions">
  <div class="wrap">
-  <h2>Before I start, five decisions are yours</h2>
+  <h2>Your decisions, and what they change</h2>
   <ol class="qs">
-   <li><b>Which name should the app use?</b><span>The app says “Terminal Luminelt”, but the repo and the older guide page say “Terminal for Dummies”. My suggestion is to pick one and use it everywhere.</span></li>
-   <li><b>Should the old guide page be merged in or deleted?</b><span><code>terminal-for-dummies.html</code> (988 lines) covers command anatomy, shortcuts, pipes, dangerous commands and a cheat sheet, but nothing links to it. I recommend turning it into a “Guide” tab.</span></li>
-   <li><b>Should PRs be simulated, or use real GitHub?</b><span>I recommend a fake GitHub panel: it's safe, works offline and needs no account. A bonus page could then walk learners through doing the same on real GitHub.</span></li>
-   <li><b>Should lessons unlock one at a time?</b><span>The hub says lessons unlock in order, but all of them are open. Either add locking or change the text. I'd keep them open and change the text.</span></li>
-   <li><b>How much does phone support matter?</b><span>If it matters, the key strip in phase 5 moves up into phase 1.</span></li>
+   <li><b>Name: Terminal for Dummies.</b><span>Phase 5 renames the page title, header, ASCII logo, celebration text and README. The saved-progress keys in the browser stay the same, so nobody loses their progress.</span></li>
+   <li><b>Old guide page: you weren't sure, so I recommend making it a “Guide” tab.</b><span>It already uses the name you chose, and it covers things the lessons don't: command anatomy, keyboard shortcuts, pipes, dangerous commands and a cheat sheet. Each lesson can link to the matching section. Restyling it to match the app is about half a day. If you'd rather keep the app smaller, deleting it is the other option. I'll go with the Guide tab unless you tell me otherwise.</span></li>
+   <li><b>Pull requests: a fake GitHub panel.</b><span>Lessons 6–10 use a simulated origin, a teammate called Sam, and a PR card inside the app. Everything works offline.</span></li>
+   <li><b>Lessons stay open.</b><span>Phase 1 changes the lessons page text that says lessons unlock in order. No locking is added.</span></li>
+   <li><b>Phones matter.</b><span>The on-screen key row and a layout pass for phones moved into phase 1, and the git panels become tabs on small screens.</span></li>
   </ol>
-  <p class="note" style="margin-top:24px">I'll implement the phases one at a time on branch <code>claude/epic-cerf-kby7am</code>, with one commit per phase, after you confirm.</p>
+  <p class="note" style="margin-top:24px">Next: phase 1, on branch <code>claude/epic-cerf-kby7am</code>, with one commit per phase.</p>
  </div>
 </section>
 
@@ -212,6 +213,9 @@ table('t-fix',[
  ['`ls <dir>`, `cd /`, `cd -`, `pwd`','`ls projects` ignores the argument and lists the current folder. `pwd` prints `/~/projects`, which isn’t a real path (show `/Users/designer/projects`). `cd -` and `cd /` aren’t supported.','js/filesystem.js:97, 148','S'],
  ['Untrusted text injected as HTML','File and branch names are inserted into the page unescaped, and `writeLine` treats any text containing `<span` as HTML. For example, `touch "<img onerror=…>"` followed by `ls` runs the code. This only affects the user’s own browser, but it should be fixed: escape all names and keep text output separate from HTML output.','js/terminal.js:179; commands.js:38','S'],
  ['Ctrl+C, and the vim joke','The vim joke tells learners to press Ctrl+C and type `:q!`, which is wrong advice: you press Esc, then type `:q!`. Ctrl+C also does nothing in this terminal. Make Ctrl+C cancel the current line, like a real shell.','js/commands.js:283; terminal.js','S'],
+ ['Phone key row','Phones have no Tab, arrow keys or Ctrl. Add a row of on-screen buttons above the input: Tab, ↑, ↓, Ctrl+C, clear. Each button is at least 44px.','index.html, css, terminal.js','M'],
+ ['Phone layout pass','When the on-screen keyboard opens, keep the input and the last few output lines visible (`visualViewport`). Make the task list collapsible above the terminal, and check every page at 360px wide.','css/style.css:818–840','M'],
+ ['Lessons page text','Change “Complete each lesson to unlock the next” to say lessons can be taken in any order, and remove the unused lock icon.','js/app.js:108, 140','S'],
  ['Fixed date in `ls -l`','Every file shows the date “Apr 27 15:30”. Record a real time when each file is created or changed.','js/filesystem.js:173','S'],
 ]);
 table('t-engine',[
@@ -228,13 +232,12 @@ table('t-teach',[
  ['Live file tree','A side panel showing the fake file system, updating with every command. Designers understand things visually, and seeing the tree change makes `cd ..` and `mv` easy to follow.','new panel','M'],
  ['Check what happened, not just what was typed','Lesson 1, task 4 accepts `ls` from any folder. Check the resulting state (folder, file, repo) rather than only the typed text.','js/lessons.js','S'],
  ['Keep progress across refresh','Refreshing the page restarts the lesson from task 1 and clears command history. Save the current task, the file system and the history.','lessons.js:245','S'],
- ['Merge the guide page in','Bring the orphaned v1 guide in as a “Guide” tab, and link the relevant section from each lesson.','terminal-for-dummies.html','M'],
+ ['Merge the guide page in','Bring the orphaned v1 guide in as a “Guide” tab, restyled to match the app, and link the relevant section from each lesson. This is the default unless you choose to delete it.','terminal-for-dummies.html','M'],
  ['Pipes and redirection in the sandbox','The guide teaches `|` and `>`, but the sandbox can’t run them. Add `>`, `>>`, `| grep` and `| wc -l`.','commands.js','M'],
  ['End-of-lesson recap','A 3-question recap after each lesson, and a printable cheat sheet once all lessons are done.','app.js:345','S'],
 ]);
 table('t-polish',[
  ['Celebration dialog','It has no `role="dialog"`, doesn’t move focus, doesn’t close with Esc, and uses inline `onclick`. Keyboard and screen-reader users get stuck behind it.','js/app.js:345–376','S'],
- ['Phone key strip','Phones have no Tab, arrow keys or Ctrl. Add a row of on-screen buttons above the input: Tab, ↑, ↓, Ctrl+C, clear.','index.html, css','M'],
  ['Reduced motion','The rm -rf screen shake and the matrix rain still run when the user has turned on reduced motion.','js/commands.js:345, 378','S'],
  ['Sound toggle','The setting isn’t saved, so it resets on reload. The label says “Mute” while `aria-pressed` is true, so screen readers announce it inconsistently.','js/app.js:410','S'],
  ['Misaligned ASCII boxes','The help box, small logo and “all done” box have ragged right edges, and emoji throw the column widths off.','commands.js:104; ascii-art.js','S'],
@@ -242,7 +245,7 @@ table('t-polish',[
  ['Inline styles to CSS','Several template strings carry `style="…"` attributes; move them into classes.','js/app.js','S'],
  ['Tests','The file system and lesson logic don’t touch the page, so they’re easy to test with `node --test` and no extra packages. Add one Playwright test that solves every lesson end to end, so a lesson can never ship in an impossible state.','new tests/','M'],
  ['Lessons as data','Describe each check as an expected state (`{cwd:"projects"}`) instead of a function. That makes adding the five git lessons quick and the lessons testable.','js/lessons.js','M'],
- ['Pick one name','“Luminelt” and “for Dummies” are both used across the app, repo and README. See question 1 below.','README, index.html','S'],
+ ['Rename to Terminal for Dummies','Replace “Terminal Luminelt” in the title, header, ASCII logo, celebration text and README. Keep the browser storage keys so saved progress carries over.','index.html, app.js, ascii-art.js, README','S'],
  ['Publish','Turn on GitHub Pages so there’s a link to share, and update the README with the new lessons and shortcuts.','repo settings','S'],
 ]);
 const L=[
