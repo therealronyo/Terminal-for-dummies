@@ -178,6 +178,54 @@ class CommandHandler {
       this._updatePrompt();
     };
 
+    // GitHub's command-line tool, for the pull request steps (the panel does the same)
+    this.commands['gh'] = (args) => {
+      const [area, action, ...rest] = args;
+      const git = this.fs.git;
+      const state = git.state();
+      const slug = git.originSlug();
+      if (area !== 'pr' || !['create', 'list', 'merge', 'view'].includes(action)) {
+        this.terminal.error('This practice terminal knows: gh pr create, gh pr list, gh pr view, gh pr merge');
+        return;
+      }
+      if (!state || !slug || !git.remotes[slug]) {
+        this.terminal.error('gh: this folder is not connected to a GitHub repository. cd into a cloned project first.');
+        return;
+      }
+      const remote = git.remotes[slug];
+      const pulls = remote.pulls || [];
+      const forBranch = pulls.find(p => p.from === state.branch && p.state === 'open');
+      const pick = () => {
+        const n = rest.find(a => /^#?\d+$/.test(a));
+        if (n) return pulls.find(p => p.id === Number(n.replace('#', '')));
+        return forBranch || (pulls.filter(p => p.state === 'open').length === 1 ? pulls.find(p => p.state === 'open') : null);
+      };
+      if (action === 'create') {
+        const tIdx = rest.findIndex(a => a === '--title' || a === '-t');
+        const title = tIdx !== -1 ? rest[tIdx + 1] : undefined;
+        const res = git.createPull(slug, state.branch, title);
+        if (res.error) { this.terminal.error(res.error); return; }
+        this.terminal.success(`Created pull request #${res.pull.id}: ${res.pull.title}`);
+        this.terminal.info(`  https://github.com/${slug}/pull/${res.pull.id} (see the GitHub panel)`);
+      } else if (action === 'list') {
+        const open = pulls.filter(p => p.state === 'open');
+        if (!open.length) { this.terminal.info('No open pull requests.'); return; }
+        open.forEach(p => this.terminal.writeLine(`#${p.id}  ${p.title}  ${p.from} → ${p.to}${p.review === 'approved' ? '  (approved)' : p.review === 'changes' ? '  (changes requested)' : ''}`));
+      } else if (action === 'view') {
+        const p = pick();
+        if (!p) { this.terminal.error('No pull request found for this branch. Try gh pr list.'); return; }
+        this.terminal.writeLine(`#${p.id} ${p.title}  [${p.state}]  ${p.from} → ${p.to}`);
+        p.comments.forEach(c => this.terminal.info(`  ${c.author}: ${c.text}`));
+      } else {
+        const p = pick();
+        if (!p) { this.terminal.error('Which pull request? Try gh pr list, then gh pr merge <number>.'); return; }
+        const res = git.mergePull(slug, p.id);
+        if (res.error) { this.terminal.error(res.error); return; }
+        this.terminal.success(`✓ Merged pull request #${p.id} (${p.title}) into ${p.to} on GitHub.`);
+        this.terminal.info('  Your computer will see it after git pull.');
+      }
+    };
+
     // --- Easter Eggs ---
     this.commands['sudo'] = () => {
       this.terminal.warning("Nice try, designer! 😄 You don't need sudo here.");

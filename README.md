@@ -17,7 +17,7 @@ open index.html
 
 - 🖥️ **Interactive fake terminal** — type real commands, get real feedback
 - ⌨️ **Tab autocomplete** — completes commands and file paths, and lists candidates when ambiguous, just like a real shell
-- 📚 **5 guided lessons** — from basic navigation to git workflows
+- 📚 **10 guided lessons** — from basic navigation to teamwork on GitHub
 - 🌿 **Realistic git** — branches, merges and merge conflicts, `diff`, `restore`, and a pretend GitHub you can `clone`, `pull` from and `push` to (try `git clone https://github.com/sam/portfolio.git` in the sandbox)
 - ✏️ **Edit files** — a built-in `nano` editor, plus `echo "text" > file` and `>>`
 - 🎮 **Free play sandbox** — experiment with all commands
@@ -44,7 +44,15 @@ On phones and tablets, an on-screen key row gives you Tab, ↑, ↓, Ctrl+C, cle
 2. **Making Stuff** — `mkdir`, `touch`, `cat`
 3. **Moving & Cleaning** — `cp`, `mv`, `rm`
 4. **Git Basics** — `git init`, `git status`, `git add`
-5. **Commit & Push** — `git commit`, `git log`, `git push`
+5. **Commit & Push** — `git commit`, `git log`, `git remote add`, `git push`
+
+**Git & GitHub together** (with a pretend GitHub panel and a teammate, Sam):
+
+6. **Clone & Remotes** — `git clone`, `git remote -v`, `git branch -a`, main vs master
+7. **Branches** — `git switch -c`, `nano`, `git commit -am`, switching between versions
+8. **Push & Pull** — a rejected push, `git fetch`, `git status`, `git pull`
+9. **Pull Requests** — push a branch, open a PR, answer a review, merge, tidy up
+10. **Merge Conflicts** — read conflict markers, fix them, `git add`, finish the merge
 
 ## Tech Stack
 

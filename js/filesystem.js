@@ -4,6 +4,7 @@
 
 class FileSystem {
   static HOME = '/Users/designer';
+  static PORTFOLIO_INDEX = '<!DOCTYPE html>\n<html>\n<head>\n  <title>Sam Rivera</title>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <h1>Hi, I am Sam</h1>\n  <p>I design friendly websites.</p>\n</body>\n</html>';
 
   constructor() {
     this.reset();
@@ -29,18 +30,32 @@ class FileSystem {
     this.previousPath = null;
     this.gitRepos = {}; // path -> git repo (see git.js)
     this.git = new GitEngine(this);
-    // A teammate's project on the pretend GitHub, for the sandbox and lessons
+    // Teammates' projects on the pretend GitHub, for the sandbox and lessons
+    const sam = 'Sam Rivera <sam@example.com>';
     this.git.createRemote('sam/portfolio', {
       head: 'main',
       branches: {
         main: [
-          { message: 'Initial commit', author: 'Sam Rivera <sam@example.com>', daysAgo: 6,
+          { message: 'Initial commit', author: sam, daysAgo: 6,
             files: {
-              'README.md': '# Portfolio\nSam\'s design portfolio.',
-              'index.html': '<!DOCTYPE html>\n<html>\n<head><title>Sam Rivera</title></head>\n<body>\n  <h1>Hi, I am Sam</h1>\n</body>\n</html>',
+              'README.md': "# Portfolio\nSam's design portfolio.\n\nMade with plain HTML and CSS.",
+              'index.html': FileSystem.PORTFOLIO_INDEX,
+              'style.css': 'body {\n  font-family: sans-serif;\n  margin: 40px;\n}',
             } },
-          { message: 'Add about page', author: 'Sam Rivera <sam@example.com>', daysAgo: 3,
+          { message: 'Add about page', author: sam, daysAgo: 3,
             files: { 'about.html': '<h1>About</h1>\n<p>I design things for the web.</p>' } },
+        ],
+      },
+    });
+    this.git.createRemote('sam/old-blog', {
+      head: 'master',
+      branches: {
+        master: [
+          { message: 'First post', author: sam, daysAgo: 2100,
+            files: {
+              'README.md': '# Old blog\nStarted in 2020, when new GitHub projects still called their first branch "master".',
+              'posts/hello.md': '# Hello world\nMy first blog post!',
+            } },
         ],
       },
     });
@@ -88,6 +103,14 @@ class FileSystem {
           }
         };
         this.currentPath = ['~', 'projects', 'my-site'];
+        break;
+      case 7:
+      case 8:
+      case 9:
+      case 10:
+        // GitHub lessons start inside a fresh clone of Sam's portfolio
+        this.git.run(['clone', 'https://github.com/sam/portfolio.git']);
+        this.currentPath = ['~', 'portfolio'];
         break;
     }
     this._stampAll();

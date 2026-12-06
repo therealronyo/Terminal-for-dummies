@@ -104,27 +104,22 @@
     currentPage = 'lessons';
     const progress = lessons.getProgress();
 
-    const icons = ['📂', '📝', '🔀', '🌿', '🚀'];
-    const statusIcons = { completed: '✅', unlocked: '▸' };
-
-    const cards = LESSONS.map((lesson, i) => {
+    const icons = { 1: '📂', 2: '📝', 3: '🔀', 4: '🌿', 5: '🚀', 6: '📥', 7: '🌱', 8: '🔄', 9: '💬', 10: '⚔️' };
+    const card = (lesson) => {
       const completed = lessons.isLessonCompleted(lesson.id);
-      const status = completed ? 'completed' : 'unlocked';
-      const statusIcon = statusIcons[status];
-
       return `
-        <a href="#lesson/${lesson.id}" class="lesson-card ${status}">
-          <div class="lesson-card-number">${statusIcon} LESSON ${lesson.id}</div>
-          <div class="lesson-card-icon">${icons[i]}</div>
-          <div class="lesson-card-title">${lesson.title}</div>
-          <div class="lesson-card-subtitle">${lesson.subtitle}</div>
-          <div class="lesson-card-desc">${lesson.description}</div>
-          <div class="lesson-card-status">
-            ${completed ? '★ COMPLETED' : '▸ START'}
-          </div>
-        </a>
-      `;
-    }).join('');
+        <a href="#lesson/${lesson.id}" class="lesson-card ${completed ? 'completed' : 'unlocked'}">
+          <div class="lesson-card-number">${completed ? '✅' : '▸'} LESSON ${lesson.id}</div>
+          <div class="lesson-card-icon" aria-hidden="true">${icons[lesson.id] || '▸'}</div>
+          <div class="lesson-card-title">${fmt(lesson.title)}</div>
+          <div class="lesson-card-subtitle">${fmt(lesson.subtitle)}</div>
+          <div class="lesson-card-desc">${fmt(lesson.description)}</div>
+          <div class="lesson-card-status">${completed ? '★ COMPLETED' : '▸ START'}</div>
+        </a>`;
+    };
+    const cards = LESSON_GROUPS.map(g => `
+      <h3 class="lessons-group-title">${g.title} <span>· lessons ${g.ids[0]}–${g.ids[g.ids.length - 1]}</span></h3>
+      <div class="lessons-grid">${g.ids.map(id => card(lessons.getLesson(id))).join('')}</div>`).join('');
 
     pageContent.innerHTML = `
       <div class="lessons-hub">
@@ -147,9 +142,7 @@
             <span class="progress-text">${progress.completed}/${progress.total} completed</span>
           </div>
         </div>
-        <div class="lessons-grid">
-          ${cards}
-        </div>
+        ${cards}
         <div class="lessons-hub-footer">
           <p>Or skip straight to <a href="#sandbox" class="inline-link">free play sandbox →</a></p>
         </div>
@@ -172,7 +165,13 @@
         <div class="lesson-header">
           <div class="lesson-number">LESSON ${lesson.id} OF ${LESSONS.length}</div>
           <div class="lesson-title">${lesson.title}</div>
-          <div class="lesson-desc">${lesson.description}</div>
+          <div class="lesson-desc">${fmt(lesson.description)}</div>
+          ${lesson.words ? `
+          <div class="glossary" aria-label="Words to know">
+            <span class="glossary-label">Words:</span>
+            ${lesson.words.map(w => `<button type="button" class="term-chip" aria-expanded="false" data-term="${esc(w)}">${esc(w)}</button>`).join('')}
+            <div class="glossary-def" id="glossary-def" aria-live="polite"></div>
+          </div>` : ''}
         </div>
         <details class="lesson-tasks" id="lesson-tasks" ${isPhone() ? '' : 'open'}>
           <summary><h3>TASKS <span id="task-count">0/${lesson.tasks.length} done</span></h3></summary>
@@ -180,12 +179,12 @@
             ${lesson.tasks.map((t, i) => `
               <li class="task-item ${i === 0 ? 'current' : ''}" data-index="${i}"
                   ${i === 0 ? 'aria-current="step"' : ''}>
-                ${i + 1}. ${t.instruction}
+                ${i + 1}. ${fmt(t.instruction)}
               </li>
             `).join('')}
           </ul>
         </details>
-        ${terminalMarkup(`Terminal — Lesson ${lesson.id}: ${lesson.title}`, fs.getPathString())}
+        ${workspaceMarkup(`Terminal — Lesson ${lesson.id}: ${lesson.title}`, fs.getPathString(), lesson.github)}
         <div class="lesson-nav">
           <a href="#lessons" class="btn" style="font-size:0.875rem; padding:4px 16px;">← All Lessons</a>
           ${lessonId < LESSONS.length ? `<a href="#lesson/${lessonId + 1}" class="btn btn-secondary" style="font-size:0.875rem; padding:4px 16px;">Next →</a>` : `<a href="#sandbox" class="btn btn-secondary" style="font-size:0.875rem; padding:4px 16px;">Sandbox →</a>`}
@@ -194,6 +193,7 @@
     `;
 
     initTerminal();
+    bindGlossary();
 
     // Welcome message
     const task = lessons.getCurrentTask();
@@ -203,8 +203,10 @@
     if (task) {
       terminal.warning(`➤ Task 1: ${task.instruction}`);
       terminal.info(`  Hint: ${task.hint}`);
+      startTask(task);
     }
     terminal.writeLine('');
+    refreshPanel();
     terminal.focus();
   }
 
@@ -219,7 +221,7 @@
           <h2>▸ FREE PLAY SANDBOX</h2>
           <p>All commands unlocked. Experiment freely! Type 'help' for commands.</p>
         </div>
-        ${terminalMarkup('Terminal — Sandbox Mode', '~')}
+        ${workspaceMarkup('Terminal — Sandbox Mode', '~', true)}
       </div>
     `;
 
@@ -233,7 +235,112 @@
       terminal.writeAscii(AsciiArt.welcome);
     }
     terminal.writeLine('');
+    terminal.info('Tip: try git clone https://github.com/sam/portfolio.git and watch the GitHub panel.');
+    terminal.writeLine('');
+    refreshPanel();
     terminal.focus();
+  }
+
+  // --- Text helpers (lesson text is ours, but may contain < and >) ---
+  function esc(text) {
+    return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // Escape, then show `code` as <code>
+  function fmt(text) {
+    return esc(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+  }
+
+  // --- Terminal + optional GitHub panel; on phones they become two tabs ---
+  function workspaceMarkup(title, path, withPanel) {
+    if (!withPanel) return terminalMarkup(title, path);
+    return `
+        <div class="workspace">
+          <div class="ws-tabs" role="tablist" aria-label="View">
+            <button type="button" role="tab" id="tab-term" aria-selected="true" aria-controls="terminal-container">Terminal</button>
+            <button type="button" role="tab" id="tab-gh" aria-selected="false" aria-controls="gh-panel">GitHub <span class="ws-dot" id="gh-dot" hidden>●</span></button>
+          </div>
+          ${terminalMarkup(title, path)}
+          <aside class="gh-panel" id="gh-panel" aria-label="Pretend GitHub" tabindex="-1"></aside>
+        </div>`;
+  }
+
+  function bindWorkspaceTabs() {
+    const ws = document.querySelector('.workspace');
+    if (!ws) return;
+    const show = (which) => {
+      ws.dataset.view = which;
+      document.getElementById('tab-term').setAttribute('aria-selected', String(which === 'term'));
+      document.getElementById('tab-gh').setAttribute('aria-selected', String(which === 'gh'));
+      if (which === 'gh') document.getElementById('gh-dot').hidden = true;
+      if (which === 'term' && terminal) terminal.focus();
+    };
+    ws.dataset.view = 'term';
+    document.getElementById('tab-term').addEventListener('click', () => show('term'));
+    document.getElementById('tab-gh').addEventListener('click', () => show('gh'));
+  }
+
+  let panel = null;
+
+  function refreshPanel() {
+    if (panel && document.getElementById('gh-panel')) panel.render();
+  }
+
+  // On phones the panel is a hidden tab: show a dot when something happens there
+  function flagPanel() {
+    const ws = document.querySelector('.workspace');
+    const dot = document.getElementById('gh-dot');
+    if (ws && dot && ws.dataset.view !== 'gh') dot.hidden = false;
+  }
+
+  function handlePanelAction(act, value) {
+    const slug = fs.git.originSlug();
+    if (!slug) return;
+    let res;
+    if (act === 'create-pr') {
+      res = fs.git.createPull(slug, value);
+      if (res.pull) terminal.success(`GitHub: opened pull request #${res.pull.id} "${res.pull.title}" (${value} → ${res.pull.to})`);
+    } else if (act === 'merge-pr') {
+      res = fs.git.mergePull(slug, Number(value));
+      if (res.pull) {
+        terminal.success(`GitHub: merged pull request #${res.pull.id} into ${res.pull.to}.`);
+        terminal.info('  main on GitHub changed. Your computer will see it after git pull.');
+      }
+    } else if (act === 'delete-branch') {
+      if (fs.git.deleteRemoteBranch(slug, value)) terminal.info(`GitHub: deleted branch ${value}. (Your own copy is untouched: git branch -d ${value} removes that.)`);
+    }
+    if (res && res.error) terminal.error(`GitHub: ${res.error}`);
+    refreshPanel();
+    checkLessonProgress(`gh ${act}`);
+  }
+
+  function bindGlossary() {
+    const box = document.querySelector('.glossary');
+    if (!box) return;
+    const def = document.getElementById('glossary-def');
+    box.addEventListener('click', (e) => {
+      const chip = e.target.closest('.term-chip');
+      if (!chip) return;
+      const open = chip.getAttribute('aria-expanded') === 'true';
+      box.querySelectorAll('.term-chip').forEach(c => c.setAttribute('aria-expanded', 'false'));
+      if (open) { def.textContent = ''; return; }
+      chip.setAttribute('aria-expanded', 'true');
+      def.innerHTML = `<b>${esc(chip.dataset.term)}</b>: ${esc(GLOSSARY[chip.dataset.term] || '')}`;
+    });
+  }
+
+  // A task can make something happen when it starts (e.g. Sam pushes a commit)
+  function startTask(task) {
+    if (!task || !task.onStart) return;
+    task.onStart({
+      fs,
+      notify: (text) => {
+        terminal.writeLine('');
+        terminal.system(`🔔 ${text}`);
+        flagPanel();
+      },
+    });
+    refreshPanel();
   }
 
   // --- Shared terminal markup ---
@@ -302,6 +409,9 @@
 
     terminal = new Terminal(container, input, prompt, output);
     bindKeyRow();
+    bindWorkspaceTabs();
+    const panelEl = document.getElementById('gh-panel');
+    panel = panelEl ? new GitHubPanel(panelEl, () => fs, handlePanelAction) : null;
     terminal.updatePrompt(fs.getPathString(), fs.getGitState() ? fs.getGitState().branch : null);
     terminal.soundEnabled = soundEnabled;
     commands = new CommandHandler(fs, terminal);
@@ -333,10 +443,11 @@
       terminal.updatePrompt(fs.getPathString(), git ? git.branch : null);
 
       if (executedCmd) checkLessonProgress(cmd);
+      refreshPanel();
     };
 
     // Saving in nano can complete a task too (e.g. fixing a merge conflict)
-    terminal.onEditorSave = (name) => checkLessonProgress(`nano ${name}`);
+    terminal.onEditorSave = (name) => { checkLessonProgress(`nano ${name}`); refreshPanel(); };
   }
 
   function checkLessonProgress(cmd) {
@@ -357,6 +468,7 @@
             terminal.success('✓ Task complete!');
             terminal.warning(`➤ Task ${lessons.currentTaskIndex + 1}: ${result.nextTask.instruction}`);
             terminal.info(`  Hint: ${result.nextTask.hint}`);
+            startTask(result.nextTask);
           }
         }
       }
@@ -377,6 +489,9 @@
       } else if (i === lessons.currentTaskIndex) {
         item.classList.add('current');
         item.setAttribute('aria-current', 'step');
+        // Scroll only the task list (scrollIntoView would also move the page)
+        const list = item.parentElement;
+        list.scrollTop += item.getBoundingClientRect().top - list.getBoundingClientRect().top;
       }
     });
   }
@@ -399,7 +514,7 @@
         <h2>${allDone ? '🏆 ALL LESSONS COMPLETE!' : `★ LESSON ${lessonId} COMPLETE ★`}</h2>
         <p>${allDone
           ? "You're officially a Terminal Luminelt graduate!"
-          : `Great job! You've mastered ${LESSONS[lessonId - 1].subtitle.toLowerCase()}.`
+          : `Great job! You finished “${lessons.getLesson(lessonId).title}”.`
         }</p>
         <div class="home-buttons" style="justify-content: center;">
           ${hasNext && !allDone

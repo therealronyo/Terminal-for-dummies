@@ -249,6 +249,92 @@ class GitEngine {
     return remote.refs[branch];
   }
 
+  // ---------- pull requests (live on the pretend GitHub) ----------
+  // A branch that is on GitHub, is not the default branch, has commits the
+  // default branch lacks, and has no open PR yet: GitHub offers "Compare & pull request".
+  pullSuggestions(slug) {
+    const remote = this.remotes[slug];
+    if (!remote) return [];
+    const main = remote.refs[remote.head];
+    const pulls = remote.pulls || [];
+    return Object.keys(remote.refs).filter(b => b !== remote.head &&
+      !pulls.some(p => p.from === b && p.state === 'open') &&
+      this._count(main, remote.refs[b]) > 0);
+  }
+
+  createPull(slug, branch, title, author = 'designer') {
+    const remote = this.remotes[slug];
+    if (!remote || !remote.refs[branch]) return { error: `There is no branch '${branch}' on GitHub yet. Push it first: git push -u origin ${branch}` };
+    if (branch === remote.head) return { error: `You can't open a pull request from ${branch} into itself. Make a branch, push it, then open the PR.` };
+    remote.pulls = remote.pulls || [];
+    const existing = remote.pulls.find(p => p.from === branch && p.state === 'open');
+    if (existing) return { error: `Pull request #${existing.id} is already open for ${branch}.`, pull: existing };
+    const head = remote.refs[branch];
+    const pull = {
+      id: remote.pulls.length + 1,
+      title: title || this.objects[head].message,
+      from: branch,
+      to: remote.head,
+      author,
+      state: 'open',
+      review: null,          // 'approved' | 'changes'
+      comments: [],          // { author, text }
+      openedAt: this._now(),
+      headAtOpen: head,
+    };
+    remote.pulls.push(pull);
+    return { pull };
+  }
+
+  pullInfo(slug, pull) {
+    const remote = this.remotes[slug];
+    const main = remote.refs[pull.to];
+    const head = pull.state === 'merged' ? pull.mergedHead : remote.refs[pull.from];
+    if (!head) return { commits: [], files: [], mergeable: false };
+    const base = pull.state === 'merged' ? pull.mergeBase : this._mergeBase(main, head);
+    const commits = this._history([head]).filter(c => !this._ancestors(base).has(c.hash));
+    const from = this._tree(base), to = this._tree(head);
+    const files = GitEngine._union(from, to).filter(p => from[p] !== to[p]).map(p => ({
+      path: p,
+      diff: GitEngine.diffLines(from[p], to[p]),
+    }));
+    let mergeable = true;
+    if (pull.state === 'open') mergeable = !this.mergeTrees(from, this._tree(main), to, pull.from).conflicts.length;
+    return { commits, files, mergeable, head };
+  }
+
+  mergePull(slug, id, mergedBy = 'designer') {
+    const remote = this.remotes[slug];
+    const pull = remote && (remote.pulls || []).find(p => p.id === id);
+    if (!pull || pull.state !== 'open') return { error: 'That pull request is not open.' };
+    const main = remote.refs[pull.to];
+    const head = remote.refs[pull.from];
+    if (!head) return { error: `The branch ${pull.from} is gone from GitHub.` };
+    const base = this._mergeBase(main, head);
+    const m = this.mergeTrees(this._tree(base), this._tree(main), this._tree(head), pull.from);
+    if (m.conflicts.length) return { error: 'This branch has conflicts that must be resolved first.' };
+    const owner = slug.split('/')[0];
+    remote.refs[pull.to] = this._commit(m.result, [main, head],
+      `Merge pull request #${pull.id} from ${mergedBy === owner ? owner : mergedBy}/${pull.from}`, `${mergedBy} <${mergedBy}@example.com>`);
+    Object.assign(pull, { state: 'merged', mergedHead: head, mergeBase: base, mergedAt: this._now() });
+    return { pull };
+  }
+
+  deleteRemoteBranch(slug, branch) {
+    const remote = this.remotes[slug];
+    if (!remote || branch === remote.head) return false;
+    delete remote.refs[branch];
+    return true;
+  }
+
+  // The repo's GitHub address for the current folder, if any
+  originSlug() {
+    const r = this._repo();
+    if (!r) return null;
+    const url = r.repo.remotes.origin;
+    return url ? GitEngine.slug(url) : null;
+  }
+
   // ---------- entry point ----------
   run(args) {
     this.out = [];
@@ -816,7 +902,32 @@ class GitEngine {
     return { text: out.join('\n'), conflict };
   }
 
-  _merge(root, repo, theirs, label, message) {
+  // Three-way merge of two snapshots. Returns { result, conflicts, autoMerged, deleteConflicts }.
+  mergeTrees(base, ours, theirs, label) {
+    const result = {};
+    const conflicts = [];
+    const autoMerged = [];
+    const deleteConflicts = [];
+    for (const p of GitEngine._union(base, ours, theirs)) {
+      const o = ours[p], t = theirs[p], b = base[p];
+      if (o === t) { if (o !== undefined) result[p] = o; continue; }
+      if (o === b) { if (t !== undefined) result[p] = t; continue; }
+      if (t === b) { if (o !== undefined) result[p] = o; continue; }
+      if (o !== undefined && t !== undefined) {
+        autoMerged.push(p);
+        const m = GitEngine.mergeText(b, o, t, label);
+        result[p] = m.text;
+        if (m.conflict) conflicts.push(p);
+      } else {
+        conflicts.push(p);
+        deleteConflicts.push(p);
+        result[p] = o !== undefined ? o : t;
+      }
+    }
+    return { result, conflicts, autoMerged, deleteConflicts };
+  }
+
+  _merge(root, repo, theirs, label, message, noFF = false) {
     if (repo.merging) {
       this._err('fatal: You have not concluded your merge (MERGE_HEAD exists).');
       this._line('Fix the conflicts and commit, or run git merge --abort.', 'info');
@@ -845,7 +956,7 @@ class GitEngine {
       this._line(` ${this._rel(root, p)} | ${plus + minus} ${'+'.repeat(Math.min(plus, 20))}${'-'.repeat(Math.min(minus, 20))}`);
     });
 
-    if (!head || this._isAncestor(head, theirs)) {
+    if (!head || (!noFF && this._isAncestor(head, theirs))) {
       this._line(`Updating ${head || '0000000'}..${theirs}`);
       this._line('Fast-forward', 'success');
       stat(H, T);
@@ -855,27 +966,14 @@ class GitEngine {
     }
 
     const base = this._mergeBase(head, theirs);
-    const B = this._tree(base);
-    const result = {};
-    const conflicts = [];
-    for (const p of GitEngine._union(B, H, T)) {
-      const o = H[p], t = T[p], b = B[p];
-      if (o === t) { if (o !== undefined) result[p] = o; continue; }
-      if (o === b) { if (t !== undefined) result[p] = t; continue; }
-      if (t === b) { if (o !== undefined) result[p] = o; continue; }
-      if (o !== undefined && t !== undefined) {
-        this._line(`Auto-merging ${this._rel(root, p)}`);
-        const m = GitEngine.mergeText(b, o, t, label);
-        result[p] = m.text;
-        if (m.conflict) {
-          conflicts.push(p);
-          this._err(`CONFLICT (content): Merge conflict in ${this._rel(root, p)}`);
-        }
-      } else {
-        conflicts.push(p);
-        result[p] = o !== undefined ? o : t;
-        this._err(`CONFLICT (modify/delete): ${this._rel(root, p)} deleted in ${o === undefined ? 'HEAD' : label} and modified in ${o === undefined ? label : 'HEAD'}.`);
-      }
+    const m = this.mergeTrees(this._tree(base), H, T, label);
+    const { result, conflicts } = m;
+    for (const p of m.autoMerged) {
+      this._line(`Auto-merging ${this._rel(root, p)}`);
+      if (conflicts.includes(p)) this._err(`CONFLICT (content): Merge conflict in ${this._rel(root, p)}`);
+    }
+    for (const p of m.deleteConflicts) {
+      this._err(`CONFLICT (modify/delete): ${this._rel(root, p)} was deleted on one side and changed on the other.`);
     }
 
     // working folder gets the merged result; the index keeps "ours" for conflicted files
@@ -923,7 +1021,7 @@ class GitEngine {
     const theirs = this._resolveRef(repo, name);
     if (!theirs) { this._err(`merge: ${name} - not something we can merge`); return; }
     const message = name.includes('/') ? `Merge remote-tracking branch '${name}'` : `Merge branch '${name}'`;
-    this._merge(root, repo, theirs, name, message);
+    this._merge(root, repo, theirs, name, message, args.includes('--no-ff'));
   }
 
   _remoteFor(repo, name) {
