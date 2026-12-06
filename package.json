@@ -1,0 +1,13 @@
+{
+  "name": "terminal-for-dummies",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Learn the terminal and git in a safe, pretend terminal. No build step: open index.html.",
+  "scripts": {
+    "test": "node --test tests/unit.test.js",
+    "test:e2e": "node tests/lessons.e2e.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.40.0"
+  }
+}

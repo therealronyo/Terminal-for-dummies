@@ -3,9 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Terminal Luminelt</title>
+  <title>Terminal for Dummies</title>
+  <meta name="description" content="Learn the terminal and git by typing real commands in a safe, pretend terminal. Ten short lessons for designers and other beginners. No experience needed.">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Terminal for Dummies">
+  <meta property="og:description" content="Learn the terminal and git one command at a time, in a safe practice terminal with a pretend GitHub.">
+  <meta property="og:image" content="og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=VT323&family=Fira+Code:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -18,12 +27,13 @@
     <!-- Top Bar -->
     <header id="top-bar">
       <div class="top-bar-left">
-        <span class="terminal-icon">▸</span>
-        <span class="app-title">Terminal Luminelt</span>
+        <span class="terminal-icon" aria-hidden="true">▸</span>
+        <a href="#home" class="app-title">Terminal for Dummies</a>
       </div>
       <nav id="nav-bar">
         <a href="#home" class="nav-link active" data-page="home">HOME</a>
         <a href="#lessons" class="nav-link" data-page="lessons">LESSONS</a>
+        <a href="#guide" class="nav-link" data-page="guide">GUIDE</a>
         <a href="#sandbox" class="nav-link" data-page="sandbox">SANDBOX</a>
       </nav>
       <div class="top-bar-right">
@@ -32,8 +42,8 @@
           <span id="text-size-label" class="text-size-label" aria-live="polite">100%</span>
           <button id="text-increase" class="icon-btn" title="Increase text size" aria-label="Increase text size">A+</button>
         </div>
-        <button id="sound-toggle" class="icon-btn" title="Toggle sounds" aria-label="Mute keyboard sounds" aria-pressed="true">🔊</button>
-        <span id="progress-indicator" aria-label="Lessons completed" aria-live="polite">0/5</span>
+        <button id="sound-toggle" class="icon-btn" title="Keyboard sounds" aria-label="Keyboard sounds" aria-pressed="true">🔊</button>
+        <span id="progress-indicator" aria-label="Lessons completed" aria-live="polite">0/10</span>
       </div>
     </header>
 
@@ -47,11 +57,16 @@
   <canvas id="matrix-canvas" aria-hidden="true"></canvas>
 
   <!-- Scripts -->
+  <script src="js/suggest.js"></script>
   <script src="js/ascii-art.js"></script>
+  <script src="js/git.js"></script>
   <script src="js/filesystem.js"></script>
   <script src="js/terminal.js"></script>
   <script src="js/commands.js"></script>
   <script src="js/lessons.js"></script>
+  <script src="js/github-panel.js"></script>
+  <script src="js/file-tree.js"></script>
+  <script src="js/guide.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

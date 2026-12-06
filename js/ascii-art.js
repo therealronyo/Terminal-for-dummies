@@ -3,35 +3,24 @@
 // ============================================
 
 const AsciiArt = {
-  logo: `
- ████████╗███████╗██████╗ ███╗   ███╗██╗███╗   ██╗ █████╗ ██╗     
- ╚══██╔══╝██╔════╝██╔══██╗████╗ ████║██║████╗  ██║██╔══██╗██║     
-    ██║   █████╗  ██████╔╝██╔████╔██║██║██╔██╗ ██║███████║██║     
-    ██║   ██╔══╝  ██╔══██╗██║╚██╔╝██║██║██║╚██╗██║██╔══██║██║     
-    ██║   ███████╗██║  ██║██║ ╚═╝ ██║██║██║ ╚████║██║  ██║███████╗
-    ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚═╝╚═╝  ╚═══╝╚═╝  ╚═╝╚══════╝
-              ███╗  ██╗  ██████╗ ██╗   ██╗███╗   ███╗███╗   ███╗██╗███████╗███████╗
-              ██║  ██║  ██╔══██╗██║   ██║████╗ ████║████╗ ████║██║██╔════╝██╔════╝
-              ██║  ███║ ██║  ██║██║   ██║██╔████╔██║██╔████╔██║██║█████╗  ███████╗
-              ╚═╝  ██╔╝ ██║  ██║██║   ██║██║╚██╔╝██║██║╚██╔╝██║██║██╔══╝  ╚════██║
-                   ██║  ██████╔╝╚██████╔╝██║ ╚═╝ ██║██║ ╚═╝ ██║██║███████╗███████║
-                   ╚═╝  ╚═════╝  ╚═════╝ ╚═╝     ╚═╝╚═╝     ╚═╝╚═╝╚══════╝╚══════╝`,
-
   logoSmall: `
   ╔════════════════════════════════╗
-  ║   TERMINAL  LUMINELT          ║
-  ║   ________________________    ║
-  ║  | >_ A guide for the     |   ║
-  ║  |    rest of us           |   ║
-  ║  |________________________|   ║
+  ║                                ║
+  ║     TERMINAL  FOR  DUMMIES     ║
+  ║                                ║
+  ║   ┌────────────────────────┐   ║
+  ║   │ >_ A guide for the     │   ║
+  ║   │    rest of us_         │   ║
+  ║   └────────────────────────┘   ║
+  ║                                ║
   ╚════════════════════════════════╝`,
 
   welcome: `
 ┌──────────────────────────────────────────────────────────┐
-│  Welcome to Terminal Luminelt!                           │
-│  ──────────────────────────────                          │
-│  This interactive guide will teach you terminal basics   │
-│  and git commands — no experience needed.                │
+│  Welcome to Terminal for Dummies!                        │
+│  ────────────────────────────────                        │
+│  This interactive guide teaches terminal basics          │
+│  and git, with no experience needed.                     │
 │                                                          │
 │  Type commands below and watch what happens!             │
 │  Type 'help' for a list of available commands.           │
@@ -40,21 +29,21 @@ const AsciiArt = {
   lessonComplete: `
   ╔═══════════════════════════════════╗
   ║                                   ║
-  ║   ★  LESSON COMPLETE!  ★         ║
+  ║      ★  LESSON COMPLETE!  ★       ║
   ║                                   ║
   ╚═══════════════════════════════════╝`,
 
   allDone: `
-  ╔═══════════════════════════════════════╗
-  ║                                       ║
-  ║   🎉  YOU DID IT!  🎉               ║
-  ║                                       ║
-  ║   You've completed all lessons.       ║
-  ║   You're a Terminal Luminelt grad!    ║
-  ║                                       ║
-  ║   Try the SANDBOX for free play →     ║
-  ║                                       ║
-  ╚═══════════════════════════════════════╝`,
+  ╔═════════════════════════════════════════╗
+  ║                                         ║
+  ║   ★  YOU DID IT!  ★                     ║
+  ║                                         ║
+  ║   You've completed all lessons.         ║
+  ║   You're a Terminal for Dummies grad!   ║
+  ║                                         ║
+  ║   Try the SANDBOX for free play →       ║
+  ║                                         ║
+  ╚═════════════════════════════════════════╝`,
 
   cowsay(text) {
     const maxLen = Math.min(text.length, 40);
